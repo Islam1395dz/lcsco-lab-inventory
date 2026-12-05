@@ -411,7 +411,9 @@
 .dark [class~='border-rose-200'],
 .dark [class~='border-rose-100'],
 .dark [class~='border-rose-800'],
-.dark [class~='hover:border-rose-200']:hover {
+.dark [class~='border-rose-300'],
+.dark [class~='hover:border-rose-200']:hover,
+.dark [class~='hover:border-rose-300']:hover {
   border-color: rgba(244, 63, 94, 0.32);
 }
 

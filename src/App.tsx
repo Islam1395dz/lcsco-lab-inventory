@@ -157,6 +157,9 @@ const MainShell: React.FC = () => {
     signOut,
     isAdmin,
     appContentConfig,
+    adjustmentRequests,
+    disposalRequests,
+    purchaseRequests,
   } = useInventoryContext();
   const { language, toggleLanguage, tr } = useLanguage();
   const { theme, toggleTheme } = useTheme();
@@ -329,11 +332,17 @@ const MainShell: React.FC = () => {
     profile?.avatarUrl ||
     (profile?.uid ? localStorage.getItem(`lcsco_avatar_${profile.uid}`) : null);
 
+  const pendingApprovalsCount =
+    adjustmentRequests.filter((request) => request.status === 'PENDING').length +
+    disposalRequests.filter((request) => request.status === 'REQUESTED').length +
+    purchaseRequests.filter((request) => request.status === 'REQUESTED').length;
+
   const navItems: {
     id: Exclude<AppRoute, 'container'>;
     label: string;
     icon: React.FC<{ className?: string }>;
     visible: boolean;
+    badge?: number;
   }[] = [
     {
       id: 'dashboard',
@@ -364,6 +373,7 @@ const MainShell: React.FC = () => {
       label: tr('Requests', 'Demandes'),
       icon: ClipboardList,
       visible: true,
+      badge: pendingApprovalsCount,
     },
     {
       id: 'scanner',
@@ -414,29 +424,46 @@ const MainShell: React.FC = () => {
             </span>
           </button>
 
-          {/* Zone 2: Clean Role-Adapted Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs font-medium text-slate-600">
+          {/* Zone 2: Role-adapted navigation with a stable active indicator */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-stretch self-stretch gap-0.5 text-xs font-medium text-slate-600"
+          >
             {visibleNavItems.map((item) => {
               const isActive =
                 activeRoute === item.id ||
                 (item.id === 'inventory' && activeRoute === 'container');
+              const Icon = item.icon;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     if (item.id === 'settings') {
                       setSettingsSection('PROFILE');
                     }
                     navigateToRoute(item.id);
                   }}
-                  className={`py-1 transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`relative flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 transition-colors cursor-pointer xl:px-2.5 ${
                     isActive
-                      ? 'text-slate-900 font-semibold underline underline-offset-8 decoration-2 decoration-[#1B8A2A]'
-                      : 'hover:text-slate-900'
+                      ? 'border-[#1B8A2A] bg-emerald-50/50 font-semibold text-slate-900'
+                      : 'border-transparent hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
-                  {item.label}
+                  <Icon
+                    className={`h-3.5 w-3.5 ${
+                      isActive ? 'text-[#1B8A2A]' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="hidden xl:inline">{item.label}</span>
+                  {Boolean(item.badge) && (
+                    <span className="min-w-4 rounded-full bg-[#1B8A2A] px-1 py-0.5 text-center font-mono text-[9px] font-bold leading-none text-white">
+                      {item.badge! > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -604,6 +631,11 @@ const MainShell: React.FC = () => {
                   >
                     <Icon className="w-3.5 h-3.5" />
                     <span>{item.label}</span>
+                    {Boolean(item.badge) && (
+                      <span className="ml-auto min-w-4 rounded-full bg-[#1B8A2A] px-1 py-0.5 text-center font-mono text-[9px] font-bold leading-none text-white">
+                        {item.badge! > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -752,12 +784,17 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('requests')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'requests' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
           <ClipboardList className="w-4 h-4" />
           <span>{tr('Requests', 'Demandes')}</span>
+          {pendingApprovalsCount > 0 && (
+            <span className="absolute right-1 top-1 flex min-w-3.5 items-center justify-center rounded-full bg-[#1B8A2A] px-0.5 font-mono text-[8px] font-bold leading-3 text-white">
+              {pendingApprovalsCount > 99 ? '99+' : pendingApprovalsCount}
+            </span>
+          )}
         </button>
 
         <button

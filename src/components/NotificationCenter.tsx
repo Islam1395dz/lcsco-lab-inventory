@@ -238,12 +238,13 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         title={tr('Notifications', 'Notifications')}
-        className="relative px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+        aria-label={`${tr('Notifications', 'Notifications')} (${unreadNotificationCount})`}
+        className="relative flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
       >
-        <Bell className="w-3.5 h-3.5 text-slate-600" />
+        <Bell className="h-4 w-4 text-slate-600" />
         {unreadNotificationCount > 0 && (
-          <span className="font-mono font-semibold tabular-nums text-[11px] text-[#1B8A2A]">
-            {unreadNotificationCount}
+          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#1B8A2A] px-1 py-0.5 text-center font-mono text-[9px] font-bold leading-none text-white shadow-sm">
+            {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
           </span>
         )}
       </button>
