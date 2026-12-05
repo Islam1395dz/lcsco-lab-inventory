@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   FlaskConical,
   MessageSquarePlus,
+  Search,
   Send,
   X,
 } from 'lucide-react';
@@ -55,6 +56,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   const [ruptureFeedback, setRuptureFeedback] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
   const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
+  const [recipientSearch, setRecipientSearch] = useState('');
   const [messageSubject, setMessageSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');
   const [messageFeedback, setMessageFeedback] = useState<string | null>(null);
@@ -107,11 +109,29 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     [allUsers, profile?.uid]
   );
 
+  const filteredMessageableUsers = useMemo(() => {
+    const query = recipientSearch.trim().toLowerCase();
+    if (!query) return messageableUsers;
+    return messageableUsers.filter((user) =>
+      [user.fullName, user.email, user.role]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(query))
+    );
+  }, [messageableUsers, recipientSearch]);
+
   const toggleRecipient = (uid: string) => {
     setSelectedRecipients((prev) =>
       prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
     );
   };
+
+  const getInitials = (name: string) =>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || '?';
 
   const handleSendMessage = () => {
     if (!profile || selectedRecipients.length === 0 || !messageBody.trim()) return;
@@ -135,6 +155,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       )
     );
     setSelectedRecipients([]);
+    setRecipientSearch('');
     setMessageSubject('');
     setMessageBody('');
   };
@@ -263,6 +284,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                   setComposing(true);
                   setInspectingRupture(null);
                   setMessageFeedback(null);
+                  setRecipientSearch('');
                 }}
                 title={tr('New message', 'Nouveau message')}
                 className="text-[#1B8A2A] hover:text-emerald-800 cursor-pointer"
@@ -291,101 +313,178 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
 
           {/* Direct message composer */}
           {composing ? (
-            <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4 text-xs">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <h4 className="font-semibold text-slate-900">
-                  {tr('New direct message', 'Nouveau message direct')}
-                </h4>
+            <div className="flex min-h-0 flex-1 flex-col bg-slate-50 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1B8A2A]/10 text-[#1B8A2A]">
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-semibold text-slate-900">
+                      {tr('New message', 'Nouveau message')}
+                    </h4>
+                    <p className="text-[10px] text-slate-500">
+                      {tr(
+                        'Private message to selected users',
+                        'Message privé aux utilisateurs sélectionnés'
+                      )}
+                    </p>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => setComposing(false)}
-                  className="text-[11px] text-slate-600 underline hover:text-slate-900 cursor-pointer"
+                  className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                 >
-                  ← {tr('Back', 'Retour')}
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {messageFeedback && (
-                <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900">
-                  {messageFeedback}
-                </div>
-              )}
+              <div className="flex-1 space-y-4 overflow-y-auto p-4">
+                {messageFeedback && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>{messageFeedback}</span>
+                  </div>
+                )}
 
-              <div>
-                <label className="mb-1 block font-medium text-slate-700">
-                  {tr('Subject (optional)', 'Objet (facultatif)')}
-                </label>
-                <input
-                  value={messageSubject}
-                  maxLength={120}
-                  onChange={(e) => setMessageSubject(e.target.value)}
-                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] focus:border-teal-600 focus:outline-none"
-                />
-              </div>
+                <div>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      autoFocus
+                      value={recipientSearch}
+                      onChange={(e) => setRecipientSearch(e.target.value)}
+                      placeholder={tr('Search people...', 'Rechercher des personnes...')}
+                      className="w-full rounded-full border border-slate-200 bg-white py-2 pl-9 pr-3 text-[11px] text-slate-800 shadow-sm outline-none transition focus:border-[#1B8A2A] focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </div>
 
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="font-medium text-slate-700">
-                    {tr('Recipients', 'Destinataires')}
-                  </label>
-                  <span className="font-mono text-[10px] text-slate-500">
-                    {selectedRecipients.length} {tr('selected', 'sélectionné(s)')}
-                  </span>
-                </div>
-                <div className="max-h-36 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-200 bg-white">
-                  {messageableUsers.length === 0 ? (
-                    <p className="p-3 text-[11px] text-slate-500">
-                      {tr('No other active users.', 'Aucun autre utilisateur actif.')}
-                    </p>
-                  ) : (
-                    messageableUsers.map((user) => (
-                      <label
-                        key={user.uid}
-                        className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 hover:bg-slate-50"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedRecipients.includes(user.uid)}
-                          onChange={() => toggleRecipient(user.uid)}
-                          className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-                        />
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-slate-800">
-                            {user.fullName}
+                  {selectedRecipients.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {selectedRecipients.map((uid) => {
+                        const user = messageableUsers.find((u) => u.uid === uid);
+                        return (
+                          <span
+                            key={uid}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 py-1 pl-2 pr-1 text-[10px] font-medium text-emerald-800 ring-1 ring-emerald-100"
+                          >
+                            <span className="max-w-[120px] truncate">
+                              {user?.fullName || uid}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleRecipient(uid)}
+                              className="rounded-full p-0.5 hover:bg-emerald-100 cursor-pointer"
+                              aria-label={tr('Remove', 'Retirer')}
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </button>
                           </span>
-                          <span className="block text-[10px] text-slate-500">
-                            {user.role.replace(/_/g, ' ')}
-                          </span>
-                        </span>
-                      </label>
-                    ))
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="font-semibold text-slate-700">
+                      {tr('To', 'À')}
+                    </label>
+                    <span className="text-[10px] text-slate-500">
+                      {selectedRecipients.length} {tr('selected', 'sélectionné(s)')}
+                    </span>
+                  </div>
+                  <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+                    {filteredMessageableUsers.length === 0 ? (
+                      <p className="px-3 py-4 text-center text-[11px] text-slate-500">
+                        {tr('No people found.', 'Aucune personne trouvée.')}
+                      </p>
+                    ) : (
+                      filteredMessageableUsers.map((user) => {
+                        const isSelected = selectedRecipients.includes(user.uid);
+                        return (
+                          <button
+                            key={user.uid}
+                            type="button"
+                            onClick={() => toggleRecipient(user.uid)}
+                            className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors cursor-pointer ${
+                              isSelected ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
+                                isSelected
+                                  ? 'bg-[#1B8A2A] text-white'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {getInitials(user.fullName)}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[11px] font-semibold text-slate-800">
+                                {user.fullName}
+                              </span>
+                              <span className="block truncate text-[10px] capitalize text-slate-500">
+                                {user.role.replace(/_/g, ' ').toLowerCase()}
+                              </span>
+                            </span>
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                isSelected
+                                  ? 'border-[#1B8A2A] bg-[#1B8A2A] text-white'
+                                  : 'border-slate-300'
+                              }`}
+                            >
+                              {isSelected && <CheckCircle2 className="h-3 w-3" />}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    {tr('Subject (optional)', 'Objet (facultatif)')}
+                  </label>
+                  <input
+                    value={messageSubject}
+                    maxLength={120}
+                    onChange={(e) => setMessageSubject(e.target.value)}
+                    placeholder={tr('What is this about?', 'Quel est le sujet ?')}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] shadow-sm outline-none transition focus:border-[#1B8A2A] focus:ring-2 focus:ring-emerald-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    {tr('Message', 'Message')}
+                  </label>
+                  <textarea
+                    rows={4}
+                    maxLength={1000}
+                    value={messageBody}
+                    onChange={(e) => setMessageBody(e.target.value)}
+                    placeholder={tr('Write your message...', 'Écrivez votre message...')}
+                    className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] leading-relaxed shadow-sm outline-none transition focus:border-[#1B8A2A] focus:ring-2 focus:ring-emerald-100"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block font-medium text-slate-700">
-                  {tr('Message', 'Message')}
-                </label>
-                <textarea
-                  rows={4}
-                  maxLength={1000}
-                  value={messageBody}
-                  onChange={(e) => setMessageBody(e.target.value)}
-                  placeholder={tr('Write your message...', 'Écrivez votre message...')}
-                  className="w-full resize-none rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] focus:border-teal-600 focus:outline-none"
-                />
+              <div className="border-t border-slate-200 bg-white p-3">
+                <button
+                  type="button"
+                  onClick={handleSendMessage}
+                  disabled={selectedRecipients.length === 0 || !messageBody.trim()}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1B8A2A] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {tr('Send', 'Envoyer')}
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={handleSendMessage}
-                disabled={selectedRecipients.length === 0 || !messageBody.trim()}
-                className="flex w-full items-center justify-center gap-1.5 rounded bg-[#1B8A2A] px-3 py-2 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" />
-                {tr('Send message', 'Envoyer le message')}
-              </button>
             </div>
           ) : inspectingRupture ? (
             <div className="p-4 space-y-3 overflow-y-auto bg-slate-50 flex-1 text-xs">
