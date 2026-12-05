@@ -134,18 +134,6 @@ describe('Firestore Security Rules — security invariants present in rules sour
     expect(notifications).toContain('incoming().createdByUserId == request.auth.uid');
   });
 
-  it('restricts conversations and chat messages to their members', () => {
-    const conversations = rulesContent.slice(
-      rulesContent.indexOf('match /conversations/{conversationId}'),
-      rulesContent.indexOf('match /notifications/{notificationId}')
-    );
-    expect(conversations).toContain('request.auth.uid in resource.data.memberIds');
-    expect(conversations).toContain('request.auth.uid in conversationData().memberIds');
-    expect(conversations).toContain('incoming().senderId == request.auth.uid');
-    expect(conversations).toContain('request.auth.uid in resource.data.adminIds');
-    expect(conversations).toContain('existing().senderId == request.auth.uid');
-  });
-
   it('blocks self-approval of adjustment and disposal workflows', () => {
     const adjustments = rulesContent.slice(
       rulesContent.indexOf('match /adjustmentRequests/{requestId}'),

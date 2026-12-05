@@ -18,7 +18,6 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
-  MessageSquare,
   QrCode,
   Repeat,
   Settings,
@@ -47,7 +46,6 @@ import { CatalogAndAdminView } from './components/CatalogAndAdminView';
 import { AuthenticationPage } from './components/AuthenticationPage';
 import { FirstLoginPasswordGate } from './components/FirstLoginPasswordGate';
 import { NotificationCenter } from './components/NotificationCenter';
-import { MessagesView } from './components/MessagesView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LCSCOLogo } from './components/LCSCOLogo';
 import { formatRoleLabel } from './utils/formatters';
@@ -58,7 +56,6 @@ export type AppRoute =
   | 'floorplan'   // Plan 2D
   | 'movements'   // Mouvements
   | 'requests'    // Demandes
-  | 'messages'    // Messagerie
   | 'scanner'     // Scanner
   | 'history'     // Historique
   | 'users'       // Utilisateurs (Director only)
@@ -157,7 +154,6 @@ const MainShell: React.FC = () => {
     signOut,
     isAdmin,
     appContentConfig,
-    unreadMessagesCount,
   } = useInventoryContext();
   const { language, toggleLanguage, tr } = useLanguage();
   const brandTitle =
@@ -170,10 +166,6 @@ const MainShell: React.FC = () => {
     'PROFILE' | 'LOCATIONS' | 'LABELS' | 'CALCULATOR' | 'GUIDE'
   >('PROFILE');
   const [labelPrintIds, setLabelPrintIds] = useState<string[] | undefined>(undefined);
-  const [messagesFocus, setMessagesFocus] = useState<{
-    conversationId?: string;
-    messageId?: string;
-  }>({});
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState<boolean>(false);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
@@ -205,8 +197,6 @@ const MainShell: React.FC = () => {
           setSelectedContainerId(cid);
           setActiveRoute('container');
         }
-      } else if (hash === '#/messages' || path === '/messages') {
-        setActiveRoute('messages');
       }
     };
     syncFromUrl();
@@ -225,9 +215,6 @@ const MainShell: React.FC = () => {
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
     try {
-      if (window.location.pathname !== '/') {
-        window.history.replaceState(null, '', '/');
-      }
       window.location.hash = `/container/${cleanId}`;
     } catch {
       // Ignore hash restrictions
@@ -239,18 +226,12 @@ const MainShell: React.FC = () => {
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
     try {
-      const targetPath = route === 'messages' ? '/messages' : '/';
-      if (window.location.hash || window.location.pathname !== targetPath) {
-        window.history.replaceState(null, '', targetPath);
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname);
       }
     } catch {
       // Ignore history API restrictions
     }
-  };
-
-  const navigateToMessages = (conversationId?: string, messageId?: string) => {
-    setMessagesFocus({ conversationId, messageId });
-    navigateToRoute('messages');
   };
 
   const handlePrintLabels = (ids: string[]) => {
@@ -349,7 +330,6 @@ const MainShell: React.FC = () => {
     label: string;
     icon: React.FC<{ className?: string }>;
     visible: boolean;
-    badge?: number;
   }[] = [
     {
       id: 'dashboard',
@@ -380,13 +360,6 @@ const MainShell: React.FC = () => {
       label: tr('Requests', 'Demandes'),
       icon: ClipboardList,
       visible: true,
-    },
-    {
-      id: 'messages',
-      label: tr('Messages', 'Messages'),
-      icon: MessageSquare,
-      visible: true,
-      badge: unreadMessagesCount,
     },
     {
       id: 'scanner',
@@ -453,19 +426,13 @@ const MainShell: React.FC = () => {
                     }
                     navigateToRoute(item.id);
                   }}
-                  className={`py-1 transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1 ${
+                  className={`py-1 transition-colors whitespace-nowrap cursor-pointer ${
                     isActive
                       ? 'text-slate-900 font-semibold underline underline-offset-8 decoration-2 decoration-[#1B8A2A]'
                       : 'hover:text-slate-900'
                   }`}
                 >
-                  {item.id === 'messages' && <MessageSquare className="w-3.5 h-3.5" />}
                   {item.label}
-                  {Boolean(item.badge) && (
-                    <span className="min-w-4 rounded-full bg-[#1B8A2A] px-1 py-0.5 text-center font-mono text-[9px] font-bold leading-none text-white">
-                      {item.badge! > 99 ? '99+' : item.badge}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -477,7 +444,6 @@ const MainShell: React.FC = () => {
               onSelectContainer={navigateToContainer}
               onNavigateDashboard={() => navigateToRoute('dashboard')}
               onNavigateRequests={() => navigateToRoute('requests')}
-              onNavigateMessages={navigateToMessages}
             />
 
             {/* User Profile Dropdown Menu (Profile, Preferences, Language, Logout) */}
@@ -614,11 +580,6 @@ const MainShell: React.FC = () => {
                   >
                     <Icon className="w-3.5 h-3.5" />
                     <span>{item.label}</span>
-                    {Boolean(item.badge) && (
-                      <span className="ml-auto min-w-4 rounded-full bg-[#1B8A2A] px-1 py-0.5 text-center font-mono text-[9px] font-bold leading-none text-white">
-                        {item.badge! > 99 ? '99+' : item.badge}
-                      </span>
-                    )}
                   </button>
                 );
               })}
@@ -682,13 +643,6 @@ const MainShell: React.FC = () => {
           <RequestsView onSelectContainer={navigateToContainer} />
         )}
 
-        {activeRoute === 'messages' && (
-          <MessagesView
-            initialConversationId={messagesFocus.conversationId}
-            initialMessageId={messagesFocus.messageId}
-          />
-        )}
-
         {activeRoute === 'scanner' && (
           <QRScannerView onScanSuccess={navigateToContainer} />
         )}
@@ -724,11 +678,11 @@ const MainShell: React.FC = () => {
       <OfflineIndicator />
 
       {/* Mobile Bottom Navigation Bar (6 core laboratory destinations) */}
-      <nav className="print:hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-7 h-14">
+      <nav className="print:hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-6 h-14">
         <button
           type="button"
           onClick={() => navigateToRoute('dashboard')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'dashboard' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -739,7 +693,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('inventory')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'inventory' || activeRoute === 'container'
               ? 'text-[#1B8A2A] font-semibold'
               : 'text-slate-600'
@@ -752,7 +706,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('floorplan')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'floorplan' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -763,7 +717,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('movements')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'movements' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -774,7 +728,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('requests')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'requests' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -784,24 +738,8 @@ const MainShell: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigateToRoute('messages')}
-          className={`relative flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
-            activeRoute === 'messages' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
-          }`}
-        >
-          <MessageSquare className="w-4 h-4" />
-          <span>{tr('Messages', 'Messages')}</span>
-          {unreadMessagesCount > 0 && (
-            <span className="absolute right-1 top-1 flex min-w-3.5 items-center justify-center rounded-full bg-[#1B8A2A] px-0.5 font-mono text-[8px] font-bold leading-3 text-white">
-              {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
           onClick={() => navigateToRoute('scanner')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'scanner' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >

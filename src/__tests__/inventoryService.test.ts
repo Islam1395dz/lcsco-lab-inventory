@@ -360,22 +360,6 @@ describe('Inventory Domain Logic & Transaction Unit Tests', () => {
       },
     ];
 
-    // Direct messages are addressed only to the selected users.
-    const directMessage = buildNotificationsForRecipients(sampleUsers, {
-      type: 'DIRECT_MESSAGE',
-      title: 'Director',
-      message: 'New message',
-      priority: NotificationPriority.MEDIUM,
-      targetRoles: [],
-      targetUserIds: ['u-phd-1', 'u-phd-2'],
-      excludeCreator: true,
-      createdByUserId: 'u-director',
-    });
-    expect(directMessage.map((notification) => notification.recipientUserId).sort()).toEqual([
-      'u-phd-1',
-      'u-phd-2',
-    ]);
-
     const bottle = createSampleContainer({
       containerId: 'SOL-099',
       currentQuantity: 500,

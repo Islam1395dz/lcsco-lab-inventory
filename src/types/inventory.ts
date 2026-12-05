@@ -234,8 +234,6 @@ export interface AppNotification {
   relatedProductId?: string;
   relatedChemicalName?: string;
   relatedRequestId?: string;
-  relatedConversationId?: string;
-  relatedMessageId?: string;
   createdByUserId: string;
   createdByName?: string;
   createdAt: string;
@@ -246,50 +244,6 @@ export interface AppNotification {
   resolverUserId?: string;
   resolverName?: string;
   reportCount?: number;
-}
-
-export type ConversationType = 'DIRECT' | 'GROUP';
-
-export interface ChatAttachment {
-  name: string;
-  url: string;
-  size: number;
-  contentType: string;
-}
-
-export interface Conversation {
-  conversationId: string;
-  type: ConversationType;
-  name?: string;
-  description?: string;
-  memberIds: string[];
-  adminIds: string[];
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  lastMessage?: string;
-  lastMessageAt?: string;
-  lastMessageId?: string;
-  lastMessageSenderId?: string;
-  lastMessageSenderName?: string;
-  readMarkers?: Record<string, string>;
-  unreadCounts?: Record<string, number>;
-}
-
-export interface ChatMessage {
-  messageId: string;
-  conversationId: string;
-  senderId: string;
-  senderName: string;
-  text: string;
-  createdAt: string;
-  replyToId?: string;
-  replyToText?: string;
-  replyToSenderName?: string;
-  attachment?: ChatAttachment;
-  deleted?: boolean;
-  deletedAt?: string;
-  isLegacy?: boolean;
 }
 
 export interface StockAdjustmentRequest {

@@ -63,12 +63,9 @@ import type { ReferenceInventoryImportResult } from '../services/adminAccountSer
 import {
   AppContentConfig,
   AppNotification,
-  ChatAttachment,
-  ChatMessage,
   ChemicalContainer,
   ChemicalUnit,
   ContainerStatus,
-  Conversation,
   DisposalWorkflowItem,
   InventoryTransaction,
   LabFloorPlanConfig,
@@ -134,12 +131,6 @@ import {
   resolveNotificationsByRequestId,
   transitionStockRuptureWorkflow,
 } from '../services/notificationService';
-import {
-  createDirectConversation,
-  markConversationRead as markConversationReadInFirestore,
-  sendChatMessage as sendChatMessageToFirestore,
-  subscribeToUserConversations,
-} from '../services/messagingService';
 import {
   INITIAL_DEMO_ADJUSTMENTS,
   INITIAL_DEMO_CONTAINERS,
@@ -214,21 +205,6 @@ interface AuthAndInventoryContextValue {
   notifications: AppNotification[];
   myNotifications: AppNotification[];
   unreadNotificationCount: number;
-  conversations: Conversation[];
-  unreadMessagesCount: number;
-  markConversationRead: (conversationId: string) => Promise<void>;
-  sendChatMessageToConversation: (params: {
-    conversation: Conversation;
-    text: string;
-    replyTo?: ChatMessage | null;
-    attachment?: ChatAttachment | null;
-    subject?: string;
-  }) => Promise<void>;
-  sendDirectMessageToUsers: (params: {
-    recipientIds: string[];
-    subject?: string;
-    body: string;
-  }) => Promise<void>;
   physicalLocations: PhysicalLocationConfig[];
   labFloorPlanConfig: LabFloorPlanConfig;
   updateLabFloorPlanConfig: (config: Partial<LabFloorPlanConfig>) => void;
@@ -508,7 +484,6 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
   const [notifications, setNotifications] = useState<AppNotification[]>(
     cachedState?.notifications || INITIAL_DEMO_NOTIFICATIONS
   );
-  const [conversations, setConversations] = useState<Conversation[]>([]);
   const [physicalLocations, setPhysicalLocations] = useState<PhysicalLocationConfig[]>(
     cachedState?.physicalLocations || INITIAL_PHYSICAL_LOCATIONS
   );
@@ -907,19 +882,6 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       }
     );
 
-    const unsubConversations = subscribeToUserConversations(
-      profile.uid,
-      setConversations,
-      (err) => {
-        // Messaging is additive: a rules deployment lag must not break the
-        // inventory application or block the rest of the session.
-        console.warn(
-          '[messages] Conversation feed unavailable. Publish firestore.rules to enable messaging.',
-          err
-        );
-      }
-    );
-
     const unsubFloorPlan = onSnapshot(
       doc(db, 'systemSettings', 'floorPlan'),
       (snap) => {
@@ -986,7 +948,6 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       unsubPurchases();
       unsubRuptures();
       unsubNotifications();
-      unsubConversations();
       unsubFloorPlan();
       unsubAppContent();
       unsubUsers();
@@ -1072,24 +1033,6 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
   const unreadNotificationCount = useMemo(() => {
     return myNotifications.filter((n) => !n.isRead).length;
   }, [myNotifications]);
-
-  const unreadMessagesCount = useMemo(() => {
-    if (!effectiveProfile) return 0;
-    const conversationUnread = conversations.reduce(
-      (total, conversation) =>
-        total + (conversation.unreadCounts?.[effectiveProfile.uid] || 0),
-      0
-    );
-    // Legacy direct messages live in notifications only; count them until
-    // their conversation is opened and marked read.
-    const legacyUnread = myNotifications.filter(
-      (notification) =>
-        notification.type === 'DIRECT_MESSAGE' &&
-        !notification.relatedMessageId &&
-        !notification.isRead
-    ).length;
-    return conversationUnread + legacyUnread;
-  }, [conversations, myNotifications, effectiveProfile?.uid]);
 
   // 4. Real-time Users Collection Listener
   useEffect(() => {
@@ -2168,163 +2111,6 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
     } else {
       updatePreviewState({
         notifications: [...generated, ...notifications],
-      });
-    }
-  };
-
-  const markConversationAsRead = async (conversationId: string) => {
-    if (!effectiveProfile) return;
-    const relatedUnread = myNotifications.filter(
-      (notification) =>
-        notification.relatedConversationId === conversationId && !notification.isRead
-    );
-    if (firebaseUser) {
-      try {
-        await markConversationReadInFirestore(conversationId, effectiveProfile.uid);
-        await Promise.all(
-          relatedUnread.map((notification) =>
-            markFirestoreNotificationRead(notification.notificationId).catch(() => {})
-          )
-        );
-      } catch (err) {
-        setError(parseDisplayError(err));
-      }
-      return;
-    }
-    setConversations((prev) =>
-      prev.map((conversation) =>
-        conversation.conversationId === conversationId
-          ? {
-              ...conversation,
-              unreadCounts: {
-                ...(conversation.unreadCounts || {}),
-                [effectiveProfile.uid]: 0,
-              },
-            }
-          : conversation
-      )
-    );
-    if (relatedUnread.length > 0) {
-      updatePreviewState({
-        notifications: notifications.map((notification) =>
-          relatedUnread.some((item) => item.notificationId === notification.notificationId)
-            ? { ...notification, isRead: true, readAt: new Date().toISOString() }
-            : notification
-        ),
-      });
-    }
-  };
-
-  const sendChatMessageToConversation = async (params: {
-    conversation: Conversation;
-    text: string;
-    replyTo?: ChatMessage | null;
-    attachment?: ChatAttachment | null;
-    subject?: string;
-  }) => {
-    if (!effectiveProfile) throw new Error('Authentication required.');
-    const { conversation, text, replyTo, attachment, subject } = params;
-    const trimmed = text.trim();
-    if (!trimmed && !attachment) return;
-
-    if (!firebaseUser) {
-      sendRoleNotification({
-        type: 'DIRECT_MESSAGE',
-        title: subject?.trim()
-          ? `${effectiveProfile.fullName}: ${subject.trim()}`
-          : `${effectiveProfile.fullName} · ${tr('Direct message', 'Message direct')}`,
-        message: trimmed || `📎 ${attachment?.name || ''}`,
-        priority: NotificationPriority.MEDIUM,
-        targetRoles: [],
-        targetUserIds: conversation.memberIds.filter(
-          (uid) => uid !== effectiveProfile.uid
-        ),
-        excludeCreator: true,
-        createdByUserId: effectiveProfile.uid,
-        createdByName: effectiveProfile.fullName,
-        relatedConversationId: conversation.conversationId,
-      });
-      return;
-    }
-
-    const message = await sendChatMessageToFirestore({
-      conversation,
-      sender: effectiveProfile,
-      text: trimmed,
-      replyTo,
-      attachment,
-    });
-
-    const recipients = conversation.memberIds.filter(
-      (uid) => uid !== effectiveProfile.uid
-    );
-    if (recipients.length > 0) {
-      const generated = buildNotificationsForRecipients(allUsers, {
-        type: 'DIRECT_MESSAGE',
-        title:
-          conversation.type === 'GROUP'
-            ? `${effectiveProfile.fullName} · ${conversation.name || 'Group'}`
-            : effectiveProfile.fullName,
-        // Keep notification content generic: the message itself is readable
-        // only inside the protected conversation.
-        message: attachment
-          ? tr('Sent an attachment', 'A envoyé une pièce jointe')
-          : tr('New message', 'Nouveau message'),
-        priority: NotificationPriority.MEDIUM,
-        targetRoles: [],
-        targetUserIds: recipients,
-        excludeCreator: true,
-        createdByUserId: effectiveProfile.uid,
-        createdByName: effectiveProfile.fullName,
-        relatedConversationId: conversation.conversationId,
-        relatedMessageId: message.messageId,
-      });
-      try {
-        await saveFirestoreNotifications(generated);
-      } catch {
-        // The chat message is saved; a notification retry happens on the next message.
-      }
-    }
-  };
-
-  const sendDirectMessageToUsers = async (params: {
-    recipientIds: string[];
-    subject?: string;
-    body: string;
-  }) => {
-    if (!effectiveProfile) throw new Error('Authentication required.');
-    const recipientIds = Array.from(new Set(params.recipientIds)).filter(
-      (uid) => uid && uid !== effectiveProfile.uid
-    );
-    if (recipientIds.length === 0) return;
-
-    if (!firebaseUser) {
-      sendRoleNotification({
-        type: 'DIRECT_MESSAGE',
-        title: params.subject?.trim()
-          ? `${effectiveProfile.fullName}: ${params.subject.trim()}`
-          : `${effectiveProfile.fullName} · ${tr('Direct message', 'Message direct')}`,
-        message: params.body.trim(),
-        priority: NotificationPriority.MEDIUM,
-        targetRoles: [],
-        targetUserIds: recipientIds,
-        excludeCreator: true,
-        createdByUserId: effectiveProfile.uid,
-        createdByName: effectiveProfile.fullName,
-      });
-      return;
-    }
-
-    for (const recipientId of recipientIds) {
-      const conversation = await createDirectConversation(
-        effectiveProfile,
-        recipientId
-      );
-      await sendChatMessageToConversation({
-        conversation,
-        text: params.subject?.trim()
-          ? `${params.subject.trim()}\n${params.body.trim()}`
-          : params.body,
       });
     }
   };
@@ -3545,11 +3331,6 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
         notifications,
         myNotifications,
         unreadNotificationCount,
-        conversations,
-        unreadMessagesCount,
-        markConversationRead: markConversationAsRead,
-        sendChatMessageToConversation,
-        sendDirectMessageToUsers,
         physicalLocations,
         labFloorPlanConfig,
         updateLabFloorPlanConfig,

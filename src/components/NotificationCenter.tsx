@@ -27,14 +27,12 @@ interface NotificationCenterProps {
   onSelectContainer: (containerId: string) => void;
   onNavigateDashboard: () => void;
   onNavigateRequests?: () => void;
-  onNavigateMessages?: (conversationId?: string, messageId?: string) => void;
 }
 
 export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   onSelectContainer,
   onNavigateDashboard,
   onNavigateRequests,
-  onNavigateMessages,
 }) => {
   const {
     myNotifications,
@@ -46,7 +44,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     canPerform,
     allUsers,
     profile,
-    sendDirectMessageToUsers,
+    sendRoleNotification,
   } = useInventoryContext();
 
   const { tr } = useLanguage();
@@ -135,27 +133,31 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       .map((part) => part[0]?.toUpperCase() || '')
       .join('') || '?';
 
-  const handleSendMessage = async () => {
+  const handleSendMessage = () => {
     if (!profile || selectedRecipients.length === 0 || !messageBody.trim()) return;
-    try {
-      await sendDirectMessageToUsers({
-        recipientIds: selectedRecipients,
-        subject: messageSubject,
-        body: messageBody,
-      });
-      setMessageFeedback(
-        tr(
-          `Message sent to ${selectedRecipients.length} user(s).`,
-          `Message envoyé à ${selectedRecipients.length} utilisateur(s).`
-        )
-      );
-      setSelectedRecipients([]);
-      setRecipientSearch('');
-      setMessageSubject('');
-      setMessageBody('');
-    } catch (err: any) {
-      setMessageFeedback(err?.message || tr('Could not send message.', "Impossible d'envoyer le message."));
-    }
+    sendRoleNotification({
+      type: 'DIRECT_MESSAGE',
+      title: messageSubject.trim()
+        ? `${profile.fullName}: ${messageSubject.trim()}`
+        : `${profile.fullName} — ${tr('Direct message', 'Message direct')}`,
+      message: messageBody.trim(),
+      priority: NotificationPriority.MEDIUM,
+      targetRoles: [],
+      targetUserIds: selectedRecipients,
+      excludeCreator: true,
+      createdByUserId: profile.uid,
+      createdByName: profile.fullName,
+    });
+    setMessageFeedback(
+      tr(
+        `Message sent to ${selectedRecipients.length} user(s).`,
+        `Message envoyé à ${selectedRecipients.length} utilisateur(s).`
+      )
+    );
+    setSelectedRecipients([]);
+    setRecipientSearch('');
+    setMessageSubject('');
+    setMessageBody('');
   };
 
   const getPriorityIndicator = (priority: NotificationPriority) => {
@@ -189,19 +191,6 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       markNotificationAsRead(n.notificationId);
     }
     if (n.type === 'DIRECT_MESSAGE') {
-      setIsOpen(false);
-      if (onNavigateMessages) {
-        const otherId =
-          n.createdByUserId === profile?.uid ? n.recipientUserId : n.createdByUserId;
-        const conversationId =
-          n.relatedConversationId ||
-          (profile?.uid && otherId
-            ? `dm_${[profile.uid, otherId].sort().join('_')}`
-            : undefined);
-        onNavigateMessages(conversationId, n.relatedMessageId);
-      } else {
-        onNavigateDashboard();
-      }
       return;
     }
     if (n.type === NotificationType.STOCK_RUPTURE && n.relatedRequestId) {
