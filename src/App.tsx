@@ -30,6 +30,8 @@ import {
   LanguageProvider,
   useLanguage,
 } from './context/LanguageContext';
+import { DEFAULT_APP_CONTENT } from './data/appContentDefaults';
+import type { NoticeTone } from './types/inventory';
 import { DashboardView } from './components/DashboardView';
 import { InventoryTableView } from './components/InventoryTableView';
 import { FloorPlanView } from './components/FloorPlanView';
@@ -69,52 +71,62 @@ export type AppRoute =
  * reduced motion. Purely informational: nothing here blocks or overlaps the
  * inventory screens.
  */
-const InventoryNoticeTicker: React.FC = () => {
-  const { tr } = useLanguage();
+const NOTICE_STYLES: Record<
+  NoticeTone,
+  { bar: string; label: string; dot: string }
+> = {
+  attention: {
+    bar: 'bg-rose-700 border-rose-800 text-white',
+    label: 'bg-rose-800/80 border-white/20 text-white',
+    dot: 'bg-amber-300',
+  },
+  amber: {
+    bar: 'bg-amber-100/95 border-amber-300 text-amber-950',
+    label: 'bg-amber-200/80 border-amber-300 text-amber-950',
+    dot: 'bg-amber-600',
+  },
+  emerald: {
+    bar: 'bg-emerald-700 border-emerald-800 text-white',
+    label: 'bg-emerald-800/80 border-white/20 text-white',
+    dot: 'bg-lime-300',
+  },
+  slate: {
+    bar: 'bg-slate-900 border-slate-950 text-white',
+    label: 'bg-slate-800 border-white/15 text-white',
+    dot: 'bg-emerald-400',
+  },
+};
 
-  const noticeItems = [
-    tr(
-      'Always return reagents and chemicals to their designated storage locations immediately after use.',
-      'Remettez toujours les réactifs et produits chimiques à leur emplacement de rangement désigné immédiatement après usage.'
-    ),
-    tr(
-      'Record every reagent consumption in the inventory system, including the quantity used.',
-      'Enregistrez chaque consommation de réactif dans le système d’inventaire, y compris la quantité utilisée.'
-    ),
-    tr(
-      'Do not leave reagents or laboratory materials in unauthorized locations.',
-      'Ne laissez pas de réactifs ni de matériel de laboratoire dans des endroits non autorisés.'
-    ),
-    tr(
-      'Ensure that inventory records are updated accurately and promptly.',
-      'Veillez à ce que les registres d’inventaire soient mis à jour avec exactitude et rapidité.'
-    ),
-    tr(
-      'This applies to everyone: Professors, researchers, PhD students, and laboratory staff.',
-      'Cela s’applique à tous : professeurs, chercheurs, doctorants et personnel du laboratoire.'
-    ),
-    tr(
-      'Help us maintain an organized laboratory and accurate inventory records.',
-      'Aidez-nous à maintenir un laboratoire organisé et des registres d’inventaire exacts.'
-    ),
-    tr('Thank you for your cooperation.', 'Merci de votre coopération.'),
-  ];
+const InventoryNoticeTicker: React.FC = () => {
+  const { language, tr } = useLanguage();
+  const { appContentConfig } = useInventoryContext();
+  const notice = appContentConfig.notice;
+  const isFr = language === 'fr';
+  const tone = NOTICE_STYLES[notice.tone] || NOTICE_STYLES.attention;
+  const configuredItems = isFr ? notice.itemsFr : notice.itemsEn;
+  const fallbackItems = isFr
+    ? DEFAULT_APP_CONTENT.notice.itemsFr
+    : DEFAULT_APP_CONTENT.notice.itemsEn;
+  const noticeItems = (configuredItems.length ? configuredItems : fallbackItems).filter(
+    (item) => item.trim().length > 0
+  );
+  const label = (isFr ? notice.labelFr : notice.labelEn) || tr('Laboratory Inventory Notice', 'Avis — Inventaire du laboratoire');
+
+  if (!notice.enabled || noticeItems.length === 0) return null;
 
   const scrollingText = noticeItems.join('   •   ');
 
   return (
     <div
       role="region"
-      aria-label={tr('Laboratory inventory notice', 'Avis sur l’inventaire du laboratoire')}
-      className="print:hidden w-full bg-amber-50/95 backdrop-blur-xs border-b border-amber-200/80 text-amber-950"
+      aria-label={label}
+      className={`print:hidden w-full border-b ${tone.bar}`}
     >
       <div className="flex items-stretch">
-        <div className="shrink-0 flex items-center gap-1.5 bg-amber-100/90 border-r border-amber-200/80 px-2.5 sm:px-3">
-          <span aria-hidden="true" className="text-[11px] leading-none">
-            ⚠️
-          </span>
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-nowrap text-amber-900">
-            {tr('Laboratory Inventory Notice', 'Avis — Inventaire du laboratoire')}
+        <div className={`shrink-0 flex items-center gap-1.5 border-r px-2.5 sm:px-3 ${tone.label}`}>
+          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">
+            {label}
           </span>
         </div>
 
@@ -141,8 +153,12 @@ const MainShell: React.FC = () => {
     clearError,
     signOut,
     isAdmin,
+    appContentConfig,
   } = useInventoryContext();
   const { language, toggleLanguage, tr } = useLanguage();
+  const brandTitle =
+    (language === 'fr' ? appContentConfig.brandTitleFr : appContentConfig.brandTitleEn) ||
+    tr('LCSCO Inventory', 'LCSCO Inventaire');
 
   const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
   const [selectedContainerId, setSelectedContainerId] = useState<string>('SOL-001');
@@ -390,7 +406,7 @@ const MainShell: React.FC = () => {
           >
             <LCSCOLogo size="sm" />
             <span className="text-base font-bold tracking-tight text-slate-900">
-              {tr('LCSCO Inventory', 'LCSCO Inventaire')}
+              {brandTitle}
             </span>
           </button>
 

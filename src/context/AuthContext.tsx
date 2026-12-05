@@ -57,9 +57,11 @@ async function syncRoleClaims(user: FirebaseUser): Promise<boolean> {
   }
 }
 import { useLanguage } from './LanguageContext';
+import { DEFAULT_APP_CONTENT } from '../data/appContentDefaults';
 import { completeOnboardingPasswordChange, importReferenceInventory } from '../services/adminAccountService';
 import type { ReferenceInventoryImportResult } from '../services/adminAccountService';
 import {
+  AppContentConfig,
   AppNotification,
   ChemicalContainer,
   ChemicalUnit,
@@ -104,6 +106,7 @@ import {
   markAllFirestoreNotificationsRead,
   markFirestoreNotificationRead,
   saveFirestoreAdjustmentRequest,
+  saveFirestoreAppContentConfig,
   saveFirestoreDisposalRequest,
   saveFirestoreFloorPlanConfig,
   saveFirestoreNotifications,
@@ -205,6 +208,8 @@ interface AuthAndInventoryContextValue {
   physicalLocations: PhysicalLocationConfig[];
   labFloorPlanConfig: LabFloorPlanConfig;
   updateLabFloorPlanConfig: (config: Partial<LabFloorPlanConfig>) => void;
+  appContentConfig: AppContentConfig;
+  updateAppContentConfig: (config: Partial<AppContentConfig>) => void;
   // Preview Mode State Mutators
   updatePreviewState: (updater: {
     containers?: ChemicalContainer[];
@@ -219,6 +224,7 @@ interface AuthAndInventoryContextValue {
     notifications?: AppNotification[];
     physicalLocations?: PhysicalLocationConfig[];
     labFloorPlanConfig?: LabFloorPlanConfig;
+    appContentConfig?: AppContentConfig;
     currentProfile?: Partial<UserProfile>;
   }) => void;
   // Physical Locations Management (Room -> Cabinet -> Side -> Shelf -> Position)
@@ -488,6 +494,9 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       showArchitecturalOverlay: true,
     }
   );
+  const [appContentConfig, setAppContentConfig] = useState<AppContentConfig>(
+    cachedState?.appContentConfig || DEFAULT_APP_CONTENT
+  );
 
   // Cross-Tab Synchronization (local storage only — the browser localStorage
   // mirror keeps the offline preview coherent; no server-side shared store).
@@ -509,6 +518,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       if (Array.isArray(data.notifications)) setNotifications(data.notifications);
       if (Array.isArray(data.physicalLocations)) setPhysicalLocations(data.physicalLocations);
       if (data.labFloorPlanConfig) setLabFloorPlanConfig(data.labFloorPlanConfig);
+      if (data.appContentConfig) setAppContentConfig(data.appContentConfig);
       if (Array.isArray(data.users)) {
         setAllUsers(data.users);
         setPreviewProfile((prev) => {
@@ -888,6 +898,27 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       }
     );
 
+    const unsubAppContent = onSnapshot(
+      doc(db, 'systemSettings', 'appContent'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as Partial<AppContentConfig>;
+          setAppContentConfig({
+            ...DEFAULT_APP_CONTENT,
+            ...data,
+            notice: { ...DEFAULT_APP_CONTENT.notice, ...(data.notice || {}) },
+          });
+        }
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.GET, 'systemSettings/appContent');
+        } catch (e) {
+          setError(parseDisplayError(e));
+        }
+      }
+    );
+
     const unsubUsers = onSnapshot(
       collection(db, 'users'),
       (snap) => {
@@ -918,6 +949,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       unsubRuptures();
       unsubNotifications();
       unsubFloorPlan();
+      unsubAppContent();
       unsubUsers();
     };
   }, [authReady, firebaseUser, profile?.uid]);
@@ -1063,6 +1095,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
     notifications: AppNotification[];
     physicalLocations: PhysicalLocationConfig[];
     labFloorPlanConfig?: LabFloorPlanConfig;
+    appContentConfig?: AppContentConfig;
   }) => {
     // Local mirror only. Firestore is the single system of record; there is no
     // server-side shared-state store to write to (that endpoint was removed,
@@ -1176,6 +1209,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
     notifications?: AppNotification[];
     physicalLocations?: PhysicalLocationConfig[];
     labFloorPlanConfig?: LabFloorPlanConfig;
+    appContentConfig?: AppContentConfig;
     currentProfile?: Partial<UserProfile>;
   }) => {
     const nextContainers = updater.containers ?? containers;
@@ -1189,6 +1223,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
     const nextNotifications = updater.notifications ?? notifications;
     const nextPhysicalLocations = updater.physicalLocations ?? physicalLocations;
     const nextLabFloorPlanConfig = updater.labFloorPlanConfig ?? labFloorPlanConfig;
+    const nextAppContentConfig = updater.appContentConfig ?? appContentConfig;
     let nextUsers = updater.users ?? allUsers;
 
     if (updater.containers) setContainers(nextContainers);
@@ -1202,6 +1237,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
     if (updater.notifications) setNotifications(nextNotifications);
     if (updater.physicalLocations) setPhysicalLocations(nextPhysicalLocations);
     if (updater.labFloorPlanConfig) setLabFloorPlanConfig(nextLabFloorPlanConfig);
+    if (updater.appContentConfig) setAppContentConfig(nextAppContentConfig);
 
     if (updater.currentProfile) {
       const updatedProfile: UserProfile = {
@@ -1229,6 +1265,7 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       notifications: nextNotifications,
       physicalLocations: nextPhysicalLocations,
       labFloorPlanConfig: nextLabFloorPlanConfig,
+      appContentConfig: nextAppContentConfig,
     });
   };
 
@@ -1242,6 +1279,20 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
       saveFirestoreFloorPlanConfig(merged).catch((err) => setError(parseDisplayError(err)));
     } else {
       updatePreviewState({ labFloorPlanConfig: merged });
+    }
+  };
+
+  const updateAppContentConfig = (partialConfig: Partial<AppContentConfig>) => {
+    const merged: AppContentConfig = {
+      ...appContentConfig,
+      ...partialConfig,
+      notice: { ...appContentConfig.notice, ...(partialConfig.notice || {}) },
+      updatedAt: new Date().toISOString(),
+    };
+    if (firebaseUser) {
+      saveFirestoreAppContentConfig(merged).catch((err) => setError(parseDisplayError(err)));
+    } else {
+      updatePreviewState({ appContentConfig: merged });
     }
   };
 
@@ -3283,6 +3334,8 @@ export const AuthAndInventoryProvider: React.FC<{ children: React.ReactNode }> =
         physicalLocations,
         labFloorPlanConfig,
         updateLabFloorPlanConfig,
+        appContentConfig,
+        updateAppContentConfig,
         updatePreviewState,
         savePhysicalLocation,
         deletePhysicalLocation,

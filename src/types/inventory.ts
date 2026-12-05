@@ -429,6 +429,24 @@ export interface LabFloorPlanConfig {
   updatedAt?: string;
 }
 
+export type NoticeTone = 'attention' | 'amber' | 'emerald' | 'slate';
+
+export interface AppNoticeConfig {
+  enabled: boolean;
+  tone: NoticeTone;
+  labelEn: string;
+  labelFr: string;
+  itemsEn: string[];
+  itemsFr: string[];
+}
+
+export interface AppContentConfig {
+  brandTitleEn: string;
+  brandTitleFr: string;
+  notice: AppNoticeConfig;
+  updatedAt?: string;
+}
+
 export interface ChemicalContainer {
   containerId: string;
   productId: string;

@@ -23,6 +23,7 @@ import {
   INITIAL_PHYSICAL_LOCATIONS,
 } from '../data/demoInventoryData';
 import {
+  AppContentConfig,
   AppNotification,
   ChemicalContainer,
   ChemicalUnit,
@@ -1241,6 +1242,21 @@ export async function saveFirestoreFloorPlanConfig(config: LabFloorPlanConfig): 
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'systemSettings/floorPlan');
+  }
+}
+
+/**
+ * Saves the Director-managed application content (notice + branding) in Firestore.
+ */
+export async function saveFirestoreAppContentConfig(config: AppContentConfig): Promise<void> {
+  try {
+    await setDoc(doc(db, 'systemSettings', 'appContent'), {
+      settingId: 'appContent',
+      ...config,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'systemSettings/appContent');
   }
 }
 
