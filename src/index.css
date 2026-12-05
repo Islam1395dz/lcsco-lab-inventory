@@ -10,3 +10,66 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@layer utilities {
+  /* Slow horizontal ticker used by the laboratory inventory notice. */
+  .lcsco-marquee-track {
+    display: inline-flex;
+    align-items: center;
+    width: max-content;
+    padding-block: 0.3rem;
+    animation: lcsco-marquee 70s linear infinite;
+    will-change: transform;
+  }
+
+  .lcsco-marquee-copy {
+    flex: 0 0 auto;
+    padding-inline: 1.25rem;
+    font-size: 11px;
+    line-height: 1.35;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .lcsco-marquee:hover .lcsco-marquee-track,
+  .lcsco-marquee:focus-within .lcsco-marquee-track {
+    animation-play-state: paused;
+  }
+
+  @media (min-width: 640px) {
+    .lcsco-marquee-copy {
+      font-size: 12px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lcsco-marquee {
+      overflow-x: auto;
+    }
+
+    .lcsco-marquee-track {
+      animation: none;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .lcsco-marquee-copy {
+      white-space: normal;
+      padding-inline: 0.75rem;
+    }
+
+    .lcsco-marquee-copy[aria-hidden='true'] {
+      display: none;
+    }
+  }
+
+  @keyframes lcsco-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}

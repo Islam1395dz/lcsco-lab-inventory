@@ -16,6 +16,7 @@ import {
   Globe,
   LayoutDashboard,
   LogOut,
+  Map as MapIcon,
   Menu,
   QrCode,
   Repeat,
@@ -31,6 +32,7 @@ import {
 } from './context/LanguageContext';
 import { DashboardView } from './components/DashboardView';
 import { InventoryTableView } from './components/InventoryTableView';
+import { FloorPlanView } from './components/FloorPlanView';
 import { MovementsView } from './components/MovementsView';
 import { RequestsView } from './components/RequestsView';
 import { QRScannerView } from './components/QRScannerView';
@@ -49,6 +51,7 @@ import { formatRoleLabel } from './utils/formatters';
 export type AppRoute =
   | 'dashboard'   // Accueil
   | 'inventory'   // Réactifs
+  | 'floorplan'   // Plan 2D
   | 'movements'   // Mouvements
   | 'requests'    // Demandes
   | 'scanner'     // Scanner
@@ -57,54 +60,76 @@ export type AppRoute =
   | 'settings'    // Paramètres
   | 'container';  // Detail view
 
+/**
+ * Thin, always-visible lab-usage notice.
+ *
+ * The copy scrolls slowly so the bar can stay one line tall (it replaces the
+ * old trial-mode banner without taking extra vertical space). It pauses on
+ * hover/focus and falls back to static, wrapped text when the visitor prefers
+ * reduced motion. Purely informational: nothing here blocks or overlaps the
+ * inventory screens.
+ */
+const InventoryNoticeTicker: React.FC = () => {
+  const { tr } = useLanguage();
 
-const TrialModeBanner: React.FC = () => (
-  <div
-    role="status"
-    aria-live="polite"
-    className="print:hidden w-full overflow-hidden bg-red-600 border-b border-red-700 text-white py-2"
-  >
-    <div className="flex w-max animate-marquee items-center whitespace-nowrap">
-      {[1, 2, 3, 4].map((item) => (
-        <span
-          key={item}
-          className="flex items-center gap-3 px-6 text-xs sm:text-sm font-semibold tracking-wide"
-        >
-          <span className="inline-block w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
+  const noticeItems = [
+    tr(
+      'Always return reagents and chemicals to their designated storage locations immediately after use.',
+      'Remettez toujours les réactifs et produits chimiques à leur emplacement de rangement désigné immédiatement après usage.'
+    ),
+    tr(
+      'Record every reagent consumption in the inventory system, including the quantity used.',
+      'Enregistrez chaque consommation de réactif dans le système d’inventaire, y compris la quantité utilisée.'
+    ),
+    tr(
+      'Do not leave reagents or laboratory materials in unauthorized locations.',
+      'Ne laissez pas de réactifs ni de matériel de laboratoire dans des endroits non autorisés.'
+    ),
+    tr(
+      'Ensure that inventory records are updated accurately and promptly.',
+      'Veillez à ce que les registres d’inventaire soient mis à jour avec exactitude et rapidité.'
+    ),
+    tr(
+      'This applies to everyone: Professors, researchers, PhD students, and laboratory staff.',
+      'Cela s’applique à tous : professeurs, chercheurs, doctorants et personnel du laboratoire.'
+    ),
+    tr(
+      'Help us maintain an organized laboratory and accurate inventory records.',
+      'Aidez-nous à maintenir un laboratoire organisé et des registres d’inventaire exacts.'
+    ),
+    tr('Thank you for your cooperation.', 'Merci de votre coopération.'),
+  ];
 
-          LABORATORY NOTICE: All reagents and chemicals must
-          be returned to their designated storage locations
-          immediately after use.
+  const scrollingText = noticeItems.join('   •   ');
 
-          <span className="mx-4 text-red-200">✦</span>
+  return (
+    <div
+      role="region"
+      aria-label={tr('Laboratory inventory notice', 'Avis sur l’inventaire du laboratoire')}
+      className="print:hidden w-full bg-amber-50/95 backdrop-blur-xs border-b border-amber-200/80 text-amber-950"
+    >
+      <div className="flex items-stretch">
+        <div className="shrink-0 flex items-center gap-1.5 bg-amber-100/90 border-r border-amber-200/80 px-2.5 sm:px-3">
+          <span aria-hidden="true" className="text-[11px] leading-none">
+            ⚠️
+          </span>
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-nowrap text-amber-900">
+            {tr('Laboratory Inventory Notice', 'Avis — Inventaire du laboratoire')}
+          </span>
+        </div>
 
-          Every reagent consumption must be recorded in the
-          inventory system, including the quantity used.
-
-          <span className="mx-4 text-red-200">✦</span>
-        </span>
-      ))}
+        <div className="lcsco-marquee relative flex-1 overflow-hidden">
+          <div className="lcsco-marquee-track">
+            <span className="lcsco-marquee-copy">{scrollingText}</span>
+            <span className="lcsco-marquee-copy" aria-hidden="true">
+              {scrollingText}
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
-
-    <style>{`
-      @keyframes marquee {
-        from { transform: translateX(0); }
-        to { transform: translateX(-50%); }
-      }
-
-      .animate-marquee {
-        animation: marquee 35s linear infinite;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .animate-marquee {
-          animation: none;
-        }
-      }
-    `}</style>
-  </div>
-);
-
+  );
+};
 
 const MainShell: React.FC = () => {
   const {
@@ -208,7 +233,7 @@ const MainShell: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
         <div className="sticky top-0 z-40 w-full">
-          <TrialModeBanner />
+          <InventoryNoticeTicker />
         </div>
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="text-center space-y-3">
@@ -228,7 +253,7 @@ const MainShell: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
         <div className="sticky top-0 z-40 w-full">
-          <TrialModeBanner />
+          <InventoryNoticeTicker />
         </div>
         <div className="flex-1 flex flex-col">
           <AuthenticationPage />
@@ -244,7 +269,7 @@ const MainShell: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
         <div className="sticky top-0 z-40 w-full">
-          <TrialModeBanner />
+          <InventoryNoticeTicker />
         </div>
         <div className="flex-1 flex flex-col justify-center items-center p-6">
           <div className="text-center space-y-3 max-w-sm">
@@ -303,6 +328,12 @@ const MainShell: React.FC = () => {
       visible: true,
     },
     {
+      id: 'floorplan',
+      label: tr('2D Plan', 'Plan 2D'),
+      icon: MapIcon,
+      visible: true,
+    },
+    {
       id: 'movements',
       label: tr('Movements', 'Mouvements'),
       icon: Repeat,
@@ -346,7 +377,7 @@ const MainShell: React.FC = () => {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col w-full text-slate-900">
       {/* STICKY TOP BAR: Fixed Trial-Mode Banner + Main Header */}
       <div className="print:hidden sticky top-0 z-30 w-full">
-        <TrialModeBanner />
+        <InventoryNoticeTicker />
 
         {/* SIMPLIFIED HEADER: LCSCO Inventaire | Primary Navigation | Notifications | User profile ▾ */}
         <header className="w-full bg-white border-b border-slate-200">
@@ -364,7 +395,7 @@ const MainShell: React.FC = () => {
           </button>
 
           {/* Zone 2: Clean Role-Adapted Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-5 text-xs font-medium text-slate-600">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs font-medium text-slate-600">
             {visibleNavItems.map((item) => {
               const isActive =
                 activeRoute === item.id ||
@@ -581,6 +612,10 @@ const MainShell: React.FC = () => {
           />
         )}
 
+        {activeRoute === 'floorplan' && (
+          <FloorPlanView onSelectContainer={navigateToContainer} />
+        )}
+
         {activeRoute === 'movements' && (
           <MovementsView
             onSelectContainer={navigateToContainer}
@@ -626,12 +661,12 @@ const MainShell: React.FC = () => {
 
       <OfflineIndicator />
 
-      {/* Mobile Bottom Navigation Bar (5 core laboratory destinations) */}
-      <nav className="print:hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-14">
+      {/* Mobile Bottom Navigation Bar (6 core laboratory destinations) */}
+      <nav className="print:hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-6 h-14">
         <button
           type="button"
           onClick={() => navigateToRoute('dashboard')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'dashboard' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -642,7 +677,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('inventory')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'inventory' || activeRoute === 'container'
               ? 'text-[#1B8A2A] font-semibold'
               : 'text-slate-600'
@@ -654,8 +689,19 @@ const MainShell: React.FC = () => {
 
         <button
           type="button"
+          onClick={() => navigateToRoute('floorplan')}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
+            activeRoute === 'floorplan' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
+          }`}
+        >
+          <MapIcon className="w-4 h-4" />
+          <span>{tr('Plan', 'Plan')}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => navigateToRoute('movements')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'movements' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -666,7 +712,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('requests')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'requests' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
@@ -677,7 +723,7 @@ const MainShell: React.FC = () => {
         <button
           type="button"
           onClick={() => navigateToRoute('scanner')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
             activeRoute === 'scanner' ? 'text-[#1B8A2A] font-semibold' : 'text-slate-600'
           }`}
         >
