@@ -401,6 +401,67 @@ service cloud.firestore {
         data.isResolved is bool;
     }
 
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'conversationId', 'type', 'memberIds', 'adminIds', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'conversationId', 'type', 'name', 'description', 'memberIds', 'adminIds',
+          'createdBy', 'createdAt', 'updatedAt', 'lastMessage', 'lastMessageAt',
+          'lastMessageId', 'lastMessageSenderId', 'lastMessageSenderName',
+          'readMarkers', 'unreadCounts'
+        ]) &&
+        data.conversationId is string &&
+        data.conversationId.size() >= 1 &&
+        data.conversationId.size() <= 300 &&
+        (data.type == 'DIRECT' || data.type == 'GROUP') &&
+        data.memberIds is list &&
+        data.memberIds.size() <= 100 &&
+        data.adminIds is list &&
+        data.adminIds.size() <= 20 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 80)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 240)) &&
+        (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 200)) &&
+        (!('lastMessageAt' in data) || (data.lastMessageAt is string && data.lastMessageAt.size() <= 40)) &&
+        (!('lastMessageId' in data) || isValidId(data.lastMessageId)) &&
+        (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
+        (!('lastMessageSenderName' in data) || (data.lastMessageSenderName is string && data.lastMessageSenderName.size() <= 120));
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'messageId', 'conversationId', 'senderId', 'senderName', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'messageId', 'conversationId', 'senderId', 'senderName', 'text', 'createdAt',
+          'replyToId', 'replyToText', 'replyToSenderName', 'attachment', 'deleted',
+          'deletedAt', 'isLegacy'
+        ]) &&
+        isValidId(data.messageId) &&
+        data.conversationId is string &&
+        data.conversationId.size() >= 1 &&
+        data.conversationId.size() <= 300 &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() <= 120 &&
+        data.text is string && data.text.size() <= 2000 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        (!('replyToId' in data) || isValidId(data.replyToId)) &&
+        (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() <= 200)) &&
+        (!('replyToSenderName' in data) || (data.replyToSenderName is string && data.replyToSenderName.size() <= 120)) &&
+        (!('attachment' in data) || (
+          data.attachment.keys().hasAll(['name', 'url', 'size', 'contentType']) &&
+          data.attachment.name is string && data.attachment.name.size() <= 200 &&
+          data.attachment.url is string && data.attachment.url.size() <= 900000 &&
+          data.attachment.contentType is string && data.attachment.contentType.size() <= 120
+        )) &&
+        (!('deleted' in data) || data.deleted is bool) &&
+        (!('deletedAt' in data) || (data.deletedAt is string && data.deletedAt.size() <= 40)) &&
+        (!('isLegacy' in data) || data.isLegacy is bool);
+    }
+
     // =========================================================================
     // COLLECTION: users/{uid}
     // =========================================================================
@@ -683,6 +744,93 @@ service cloud.firestore {
         );
 
       allow delete: if isVerified() && isValidId(ruptureId) && isAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: conversations/{conversationId}
+    // =========================================================================
+    match /conversations/{conversationId} {
+      function isMember() {
+        return isSignedIn() && isActiveLabMember() &&
+          request.auth.uid in resource.data.memberIds;
+      }
+
+      function isGroupAdmin() {
+        return isMember() && request.auth.uid in resource.data.adminIds;
+      }
+
+      allow get, list: if isSignedIn() && isActiveLabMember() &&
+        request.auth.uid in resource.data.memberIds;
+
+      allow create: if isVerified() && isActiveLabMember() &&
+        isValidConversation(incoming()) &&
+        incoming().conversationId == conversationId &&
+        incoming().createdBy == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        (
+          (incoming().type == 'DIRECT' && incoming().memberIds.size() == 2) ||
+          (incoming().type == 'GROUP' &&
+            incoming().memberIds.size() >= 2 &&
+            request.auth.uid in incoming().adminIds)
+        );
+
+      allow update: if isVerified() && isMember() &&
+        isValidConversation(incoming()) &&
+        incoming().conversationId == existing().conversationId &&
+        incoming().createdBy == existing().createdBy &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lastMessage', 'lastMessageAt', 'lastMessageId', 'lastMessageSenderId',
+            'lastMessageSenderName', 'updatedAt', 'unreadCounts', 'readMarkers'
+          ]) ||
+          (isGroupAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'description', 'memberIds', 'adminIds', 'updatedAt',
+              'unreadCounts', 'readMarkers'
+            ])) ||
+          (!(request.auth.uid in incoming().memberIds) &&
+            incoming().memberIds.hasOnly(existing().memberIds) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'adminIds', 'updatedAt', 'unreadCounts', 'readMarkers'
+            ]))
+        );
+
+      // Conversations are retained for history and audit; leaving removes membership.
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function conversationData() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+
+        function canAccess() {
+          return isSignedIn() && isActiveLabMember() &&
+            request.auth.uid in conversationData().memberIds;
+        }
+
+        allow get, list: if canAccess();
+
+        allow create: if isVerified() && canAccess() &&
+          isValidChatMessage(incoming()) &&
+          incoming().messageId == messageId &&
+          incoming().conversationId == conversationId &&
+          incoming().senderId == request.auth.uid;
+
+        allow update: if isVerified() && canAccess() &&
+          existing().senderId == request.auth.uid &&
+          isValidChatMessage(incoming()) &&
+          incoming().messageId == existing().messageId &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().senderId == existing().senderId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'text', 'deleted', 'deletedAt'
+          ]) &&
+          incoming().deleted == true &&
+          incoming().text == '';
+
+        allow delete: if isVerified() && canAccess() &&
+          existing().senderId == request.auth.uid;
+      }
     }
 
     // =========================================================================

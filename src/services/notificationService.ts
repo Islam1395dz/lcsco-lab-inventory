@@ -41,6 +41,8 @@ export interface CreateRoleNotificationParams {
   relatedProductId?: string;
   relatedChemicalName?: string;
   relatedRequestId?: string;
+  relatedConversationId?: string;
+  relatedMessageId?: string;
   reportCount?: number;
 }
 
@@ -110,6 +112,8 @@ export function buildNotificationsForRecipients(
     relatedProductId: params.relatedProductId,
     relatedChemicalName: params.relatedChemicalName,
     relatedRequestId: params.relatedRequestId,
+    relatedConversationId: params.relatedConversationId,
+    relatedMessageId: params.relatedMessageId,
     createdByUserId: params.createdByUserId,
     createdByName: params.createdByName,
     createdAt: timestampIso,
