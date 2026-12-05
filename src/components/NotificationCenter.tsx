@@ -5,6 +5,8 @@ import {
   CheckCheck,
   CheckCircle2,
   FlaskConical,
+  MessageSquarePlus,
+  Send,
   X,
 } from 'lucide-react';
 import { useInventoryContext } from '../context/AuthContext';
@@ -16,6 +18,7 @@ import {
   PermissionAction,
   StockRuptureRequest,
   StockRuptureStatus,
+  UserStatus,
 } from '../types/inventory';
 import { formatTimestamp } from '../utils/formatters';
 
@@ -38,6 +41,9 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     stockRuptureRequests,
     updateStockRuptureStatus,
     canPerform,
+    allUsers,
+    profile,
+    sendRoleNotification,
   } = useInventoryContext();
 
   const { tr } = useLanguage();
@@ -47,6 +53,11 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   const [inspectingRupture, setInspectingRupture] = useState<StockRuptureRequest | null>(null);
   const [ruptureNote, setRuptureNote] = useState('');
   const [ruptureFeedback, setRuptureFeedback] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
+  const [messageSubject, setMessageSubject] = useState('');
+  const [messageBody, setMessageBody] = useState('');
+  const [messageFeedback, setMessageFeedback] = useState<string | null>(null);
 
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -85,6 +96,49 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     return base.slice(0, 8);
   }, [activeTab, unreadList, myNotifications]);
 
+  const messageableUsers = useMemo(
+    () =>
+      allUsers
+        .filter(
+          (user) =>
+            user.uid !== profile?.uid && user.status !== UserStatus.DEACTIVATED
+        )
+        .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || '')),
+    [allUsers, profile?.uid]
+  );
+
+  const toggleRecipient = (uid: string) => {
+    setSelectedRecipients((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+    );
+  };
+
+  const handleSendMessage = () => {
+    if (!profile || selectedRecipients.length === 0 || !messageBody.trim()) return;
+    sendRoleNotification({
+      type: 'DIRECT_MESSAGE',
+      title: messageSubject.trim()
+        ? `${profile.fullName}: ${messageSubject.trim()}`
+        : `${profile.fullName} — ${tr('Direct message', 'Message direct')}`,
+      message: messageBody.trim(),
+      priority: NotificationPriority.MEDIUM,
+      targetRoles: [],
+      targetUserIds: selectedRecipients,
+      excludeCreator: true,
+      createdByUserId: profile.uid,
+      createdByName: profile.fullName,
+    });
+    setMessageFeedback(
+      tr(
+        `Message sent to ${selectedRecipients.length} user(s).`,
+        `Message envoyé à ${selectedRecipients.length} utilisateur(s).`
+      )
+    );
+    setSelectedRecipients([]);
+    setMessageSubject('');
+    setMessageBody('');
+  };
+
   const getPriorityIndicator = (priority: NotificationPriority) => {
     switch (priority) {
       case NotificationPriority.CRITICAL:
@@ -114,6 +168,9 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   const handleOpenRelatedItem = (n: AppNotification) => {
     if (!n.isRead) {
       markNotificationAsRead(n.notificationId);
+    }
+    if (n.type === 'DIRECT_MESSAGE') {
+      return;
     }
     if (n.type === NotificationType.STOCK_RUPTURE && n.relatedRequestId) {
       const matchedRupture = stockRuptureRequests.find(
@@ -200,6 +257,18 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setComposing(true);
+                  setInspectingRupture(null);
+                  setMessageFeedback(null);
+                }}
+                title={tr('New message', 'Nouveau message')}
+                className="text-[#1B8A2A] hover:text-emerald-800 cursor-pointer"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+              </button>
               {unreadNotificationCount > 0 && (
                 <button
                   type="button"
@@ -220,8 +289,105 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
             </div>
           </div>
 
-          {/* Inline Stock Rupture Inspection Sub-View */}
-          {inspectingRupture ? (
+          {/* Direct message composer */}
+          {composing ? (
+            <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <h4 className="font-semibold text-slate-900">
+                  {tr('New direct message', 'Nouveau message direct')}
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setComposing(false)}
+                  className="text-[11px] text-slate-600 underline hover:text-slate-900 cursor-pointer"
+                >
+                  ← {tr('Back', 'Retour')}
+                </button>
+              </div>
+
+              {messageFeedback && (
+                <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900">
+                  {messageFeedback}
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">
+                  {tr('Subject (optional)', 'Objet (facultatif)')}
+                </label>
+                <input
+                  value={messageSubject}
+                  maxLength={120}
+                  onChange={(e) => setMessageSubject(e.target.value)}
+                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="font-medium text-slate-700">
+                    {tr('Recipients', 'Destinataires')}
+                  </label>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    {selectedRecipients.length} {tr('selected', 'sélectionné(s)')}
+                  </span>
+                </div>
+                <div className="max-h-36 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-200 bg-white">
+                  {messageableUsers.length === 0 ? (
+                    <p className="p-3 text-[11px] text-slate-500">
+                      {tr('No other active users.', 'Aucun autre utilisateur actif.')}
+                    </p>
+                  ) : (
+                    messageableUsers.map((user) => (
+                      <label
+                        key={user.uid}
+                        className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedRecipients.includes(user.uid)}
+                          onChange={() => toggleRecipient(user.uid)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                        />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-slate-800">
+                            {user.fullName}
+                          </span>
+                          <span className="block text-[10px] text-slate-500">
+                            {user.role.replace(/_/g, ' ')}
+                          </span>
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">
+                  {tr('Message', 'Message')}
+                </label>
+                <textarea
+                  rows={4}
+                  maxLength={1000}
+                  value={messageBody}
+                  onChange={(e) => setMessageBody(e.target.value)}
+                  placeholder={tr('Write your message...', 'Écrivez votre message...')}
+                  className="w-full resize-none rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSendMessage}
+                disabled={selectedRecipients.length === 0 || !messageBody.trim()}
+                className="flex w-full items-center justify-center gap-1.5 rounded bg-[#1B8A2A] px-3 py-2 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {tr('Send message', 'Envoyer le message')}
+              </button>
+            </div>
+          ) : inspectingRupture ? (
             <div className="p-4 space-y-3 overflow-y-auto bg-slate-50 flex-1 text-xs">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <div>
