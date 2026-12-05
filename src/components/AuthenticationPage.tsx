@@ -12,6 +12,7 @@ import {
   LanguageSwitchButton,
   useLanguage,
 } from '../context/LanguageContext';
+import { ThemeToggleButton } from '../context/ThemeContext';
 import { LCSCOLogo } from './LCSCOLogo';
 
 /**
@@ -110,7 +111,8 @@ export const AuthenticationPage: React.FC = () => {
     <div className="flex-1 bg-[#F8FAFC] flex flex-col justify-center items-center p-4 sm:p-6">
       <div className="w-full max-w-md space-y-6">
         {/* Top Language Switcher */}
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <ThemeToggleButton />
           <LanguageSwitchButton />
         </div>
 

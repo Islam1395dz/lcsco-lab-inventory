@@ -32,7 +32,7 @@ import {
   LanguageProvider,
   useLanguage,
 } from './context/LanguageContext';
-import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { ThemeProvider, ThemeToggleButton, useTheme } from './context/ThemeContext';
 import { DEFAULT_APP_CONTENT } from './data/appContentDefaults';
 import type { NoticeTone } from './types/inventory';
 import { DashboardView } from './components/DashboardView';
@@ -444,6 +444,7 @@ const MainShell: React.FC = () => {
 
           {/* Zone 3: Notifications | User Profile Dropdown ▾ | Mobile Menu */}
           <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeToggleButton />
             <NotificationCenter
               onSelectContainer={navigateToContainer}
               onNavigateDashboard={() => navigateToRoute('dashboard')}
