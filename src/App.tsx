@@ -18,10 +18,12 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  Moon,
   QrCode,
   Repeat,
   Settings,
   ShieldCheck,
+  Sun,
   UserCircle,
   X,
 } from 'lucide-react';
@@ -30,6 +32,7 @@ import {
   LanguageProvider,
   useLanguage,
 } from './context/LanguageContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { DEFAULT_APP_CONTENT } from './data/appContentDefaults';
 import type { NoticeTone } from './types/inventory';
 import { DashboardView } from './components/DashboardView';
@@ -156,6 +159,7 @@ const MainShell: React.FC = () => {
     appContentConfig,
   } = useInventoryContext();
   const { language, toggleLanguage, tr } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
   const brandTitle =
     (language === 'fr' ? appContentConfig.brandTitleFr : appContentConfig.brandTitleEn) ||
     tr('LCSCO Inventory', 'LCSCO Inventaire');
@@ -508,6 +512,25 @@ const MainShell: React.FC = () => {
 
                     <button
                       type="button"
+                      onClick={toggleTheme}
+                      aria-pressed={theme === 'dark'}
+                      className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        {theme === 'dark' ? (
+                          <Sun className="w-3.5 h-3.5 text-slate-400" />
+                        ) : (
+                          <Moon className="w-3.5 h-3.5 text-slate-400" />
+                        )}
+                        <span>{tr('Appearance', 'Apparence')}</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-[#1B8A2A]">
+                        {theme === 'dark' ? tr('DARK', 'SOMBRE') : tr('LIGHT', 'CLAIR')}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => {
                         toggleLanguage();
                         setProfileMenuOpen(false);
@@ -753,10 +776,12 @@ const MainShell: React.FC = () => {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AuthAndInventoryProvider>
-        <MainShell />
-      </AuthAndInventoryProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthAndInventoryProvider>
+          <MainShell />
+        </AuthAndInventoryProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

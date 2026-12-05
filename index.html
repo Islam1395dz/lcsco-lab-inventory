@@ -6,6 +6,19 @@
     <title>LCSCO Inventory — Laboratoire de Catalyse et Synthèse en Chimie Organique</title>
     <meta name="description" content="Official chemical reagent and solvent inventory management system for LCSCO (Laboratoire de Catalyse et Synthèse en Chimie Organique)." />
     <meta name="theme-color" content="#1B8A2A" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('lcsco_theme_mode') || 'system';
+          var dark =
+            mode === 'dark' ||
+            (mode === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

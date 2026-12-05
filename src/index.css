@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: the theme is applied to <html> before React boots. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -72,4 +75,429 @@
       transform: translateX(-50%);
     }
   }
+}
+
+/* =========================================================================
+   DARK MODE
+   Color-only overrides: this block must never change size, spacing, display,
+   position, overflow or typography metrics. A unit test enforces that rule.
+   ========================================================================= */
+.dark {
+  color-scheme: dark;
+  --dm-bg: #070d18;
+  --dm-panel: #0b1424;
+  --dm-surface: #0f172a;
+  --dm-elevated: #16233a;
+  --dm-hover: #1b2a42;
+  --dm-border: #243146;
+  --dm-border-strong: #334155;
+  --dm-text: #e5edf7;
+  --dm-muted: #9fb0c4;
+  scrollbar-color: #334155 #0b1424;
+}
+
+.dark body {
+  background-color: var(--dm-bg);
+  color: var(--dm-text);
+}
+
+.dark input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+.dark textarea,
+.dark select {
+  color: var(--dm-text);
+}
+
+.dark input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([class*='bg-']),
+.dark textarea:not([class*='bg-']),
+.dark select:not([class*='bg-']) {
+  background-color: var(--dm-surface);
+}
+
+.dark input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([class*='border-']),
+.dark textarea:not([class*='border-']),
+.dark select:not([class*='border-']) {
+  border-color: var(--dm-border-strong);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b;
+}
+
+.dark option {
+  background-color: var(--dm-surface);
+  color: var(--dm-text);
+}
+
+/* Surfaces */
+.dark [class~='bg-white'],
+.dark [class~='focus:bg-white']:focus {
+  background-color: var(--dm-surface);
+}
+
+.dark [class~='bg-white/95'],
+.dark [class~='bg-white/90'],
+.dark [class~='bg-white/80'],
+.dark [class~='hover:bg-white/80']:hover {
+  background-color: rgba(15, 23, 42, 0.94);
+}
+
+.dark [class~='hover:bg-white']:hover {
+  background-color: var(--dm-elevated);
+}
+
+.dark [class~='bg-[#F8FAFC]'] {
+  background-color: var(--dm-bg);
+}
+
+.dark [class~='bg-slate-50'],
+.dark [class~='bg-slate-50/70'],
+.dark [class~='bg-slate-50/60'],
+.dark [class~='bg-slate-50/80'],
+.dark [class~='bg-slate-50/90'],
+.dark [class~='bg-slate-50/50'],
+.dark [class~='bg-slate-50/40'] {
+  background-color: var(--dm-panel);
+}
+
+.dark [class~='bg-slate-100'],
+.dark [class~='hover:bg-slate-100']:hover,
+.dark [class~='hover:bg-slate-100/70']:hover {
+  background-color: var(--dm-elevated);
+}
+
+.dark [class~='bg-slate-200'] {
+  background-color: #223047;
+}
+
+.dark [class~='bg-slate-800'],
+.dark [class~='hover:bg-slate-800']:hover {
+  background-color: #243146;
+}
+
+.dark [class~='bg-slate-900'] {
+  background-color: #17233a;
+}
+
+.dark [class~='bg-slate-900/50'] {
+  background-color: rgba(2, 6, 23, 0.7);
+}
+
+.dark [class~='hover:bg-slate-50']:hover,
+.dark [class~='hover:bg-slate-50/80']:hover,
+.dark [class~='hover:bg-slate-50/90']:hover {
+  background-color: var(--dm-hover);
+}
+
+/* Soft semantic tints */
+.dark [class~='bg-emerald-50'],
+.dark [class~='bg-emerald-50/80'],
+.dark [class~='bg-emerald-50/70'],
+.dark [class~='bg-emerald-50/50'],
+.dark [class~='bg-emerald-50/40'],
+.dark [class~='hover:bg-emerald-100']:hover {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+.dark [class~='bg-rose-50'],
+.dark [class~='hover:bg-rose-50']:hover {
+  background-color: rgba(244, 63, 94, 0.12);
+}
+
+.dark [class~='bg-amber-50'],
+.dark [class~='bg-amber-50/70'],
+.dark [class~='bg-amber-50/60'],
+.dark [class~='bg-amber-100/95'] {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.dark [class~='bg-amber-200/80'] {
+  background-color: rgba(245, 158, 11, 0.24);
+}
+
+.dark [class~='bg-blue-50'] {
+  background-color: rgba(59, 130, 246, 0.14);
+}
+
+.dark [class~='bg-teal-50'],
+.dark [class~='bg-teal-50/70'],
+.dark [class~='bg-teal-50/40'],
+.dark [class~='bg-teal-50/20'],
+.dark [class~='bg-teal-100'],
+.dark [class~='hover:bg-teal-50/20']:hover {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+
+.dark [class~='bg-indigo-100'] {
+  background-color: rgba(99, 102, 241, 0.18);
+}
+
+.dark [class~='bg-red-50'],
+.dark [class~='bg-red-50/40'] {
+  background-color: rgba(239, 68, 68, 0.12);
+}
+
+/* Text */
+.dark [class~='text-slate-950'],
+.dark [class~='text-slate-900'],
+.dark [class~='hover:text-slate-900']:hover {
+  color: #f8fafc;
+}
+
+.dark [class~='text-slate-800'],
+.dark [class~='hover:text-slate-800']:hover {
+  color: #eef2f8;
+}
+
+.dark [class~='text-slate-700'],
+.dark [class~='hover:text-slate-700']:hover {
+  color: #d7e0ea;
+}
+
+.dark [class~='text-slate-600'],
+.dark [class~='hover:text-slate-600']:hover {
+  color: #b6c4d4;
+}
+
+.dark [class~='text-slate-500'] {
+  color: #94a3b8;
+}
+
+.dark [class~='text-slate-400'],
+.dark [class~='placeholder:text-slate-400']::placeholder {
+  color: #7c8da3;
+}
+
+.dark [class~='text-slate-300'],
+.dark [class~='text-slate-200'] {
+  color: #cbd5e1;
+}
+
+.dark [class~='text-[#1E3A8A]'] {
+  color: #93c5fd;
+}
+
+.dark [class~='text-[#1B8A2A]'] {
+  color: #4ade80;
+}
+
+.dark [class~='text-emerald-950'],
+.dark [class~='text-emerald-900'] {
+  color: #d1fae5;
+}
+
+.dark [class~='text-emerald-800'],
+.dark [class~='text-emerald-700'],
+.dark [class~='hover:text-emerald-800']:hover,
+.dark [class~='hover:text-emerald-700']:hover {
+  color: #6ee7b7;
+}
+
+.dark [class~='text-emerald-600'],
+.dark [class~='hover:text-emerald-600']:hover,
+.dark .group:hover [class~='group-hover:text-emerald-600'] {
+  color: #34d399;
+}
+
+.dark [class~='text-rose-900'] {
+  color: #ffe4e6;
+}
+
+.dark [class~='text-rose-800'],
+.dark [class~='text-rose-700'],
+.dark [class~='hover:text-rose-700']:hover {
+  color: #fda4af;
+}
+
+.dark [class~='text-rose-600'],
+.dark [class~='text-rose-500'],
+.dark [class~='hover:text-rose-600']:hover {
+  color: #fb7185;
+}
+
+.dark [class~='text-rose-400'],
+.dark [class~='text-rose-200'] {
+  color: #fecdd3;
+}
+
+.dark [class~='text-amber-950'],
+.dark [class~='text-amber-900'] {
+  color: #fef3c7;
+}
+
+.dark [class~='text-amber-800'],
+.dark [class~='text-amber-700'] {
+  color: #fcd34d;
+}
+
+.dark [class~='text-amber-600'],
+.dark [class~='text-amber-300'] {
+  color: #fbbf24;
+}
+
+.dark [class~='text-teal-950'] {
+  color: #ccfbf1;
+}
+
+.dark [class~='text-teal-800'],
+.dark [class~='text-teal-700'],
+.dark [class~='hover:text-teal-700']:hover,
+.dark .group:hover [class~='group-hover:text-teal-700'] {
+  color: #5eead4;
+}
+
+.dark [class~='text-teal-600'] {
+  color: #2dd4bf;
+}
+
+.dark [class~='text-blue-800'],
+.dark [class~='text-blue-700'] {
+  color: #93c5fd;
+}
+
+.dark [class~='text-blue-600'],
+.dark [class~='text-blue-400'] {
+  color: #60a5fa;
+}
+
+.dark [class~='text-indigo-800'],
+.dark [class~='text-indigo-700'] {
+  color: #c7d2fe;
+}
+
+.dark [class~='text-orange-700'],
+.dark [class~='text-orange-600'] {
+  color: #fdba74;
+}
+
+.dark [class~='text-red-600'] {
+  color: #f87171;
+}
+
+.dark [class~='text-cyan-700'] {
+  color: #67e8f9;
+}
+
+/* Borders and dividers */
+.dark [class~='border-slate-100'] {
+  border-color: #1b2638;
+}
+
+.dark [class~='border-slate-200'],
+.dark [class~='border-slate-200/70'],
+.dark [class~='border-slate-200/80'] {
+  border-color: var(--dm-border);
+}
+
+.dark [class~='border-slate-300'],
+.dark [class~='hover:border-slate-300']:hover,
+.dark [class~='border-slate-700'] {
+  border-color: var(--dm-border-strong);
+}
+
+.dark [class~='border-slate-800'],
+.dark [class~='border-slate-900'],
+.dark [class~='border-slate-950'],
+.dark [class~='hover:border-slate-400']:hover {
+  border-color: #475569;
+}
+
+.dark [class~='border-emerald-200'],
+.dark [class~='border-emerald-100'],
+.dark [class~='border-emerald-800'] {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.dark [class~='border-rose-200'],
+.dark [class~='border-rose-100'],
+.dark [class~='border-rose-800'],
+.dark [class~='hover:border-rose-200']:hover {
+  border-color: rgba(244, 63, 94, 0.32);
+}
+
+.dark [class~='border-amber-200'],
+.dark [class~='border-amber-200/60'],
+.dark [class~='border-amber-300'],
+.dark [class~='border-amber-500'] {
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+.dark [class~='border-blue-200'] {
+  border-color: rgba(59, 130, 246, 0.32);
+}
+
+.dark [class~='border-teal-200'],
+.dark [class~='border-teal-300'],
+.dark [class~='border-teal-600'],
+.dark [class~='border-teal-700'] {
+  border-color: rgba(20, 184, 166, 0.36);
+}
+
+.dark [class~='border-red-200'],
+.dark [class~='border-red-400'] {
+  border-color: rgba(239, 68, 68, 0.36);
+}
+
+.dark [class~='divide-slate-100'] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1b2638;
+}
+
+.dark [class~='divide-slate-200'] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--dm-border);
+}
+
+/* Focus rings and borders */
+.dark [class~='focus:border-teal-600']:focus,
+.dark [class~='focus:border-emerald-500']:focus,
+.dark [class~='focus:border-cyan-600']:focus,
+.dark [class~='focus:border-[#1B8A2A]']:focus {
+  border-color: #34d399;
+}
+
+.dark [class~='focus:ring-emerald-100']:focus,
+.dark [class~='ring-emerald-100'] {
+  --tw-ring-color: rgba(16, 185, 129, 0.25);
+}
+
+.dark [class~='focus:ring-emerald-500/40']:focus,
+.dark [class~='ring-emerald-500/30'] {
+  --tw-ring-color: rgba(16, 185, 129, 0.4);
+}
+
+.dark [class~='ring-teal-600/20'] {
+  --tw-ring-color: rgba(20, 184, 166, 0.3);
+}
+
+/* Dashboard gradient cards */
+.dark [class~='from-emerald-50/90'] {
+  --tw-gradient-from: rgba(16, 185, 129, 0.14);
+}
+
+.dark [class~='from-blue-50/90'] {
+  --tw-gradient-from: rgba(59, 130, 246, 0.14);
+}
+
+.dark [class~='from-teal-50/90'] {
+  --tw-gradient-from: rgba(20, 184, 166, 0.14);
+}
+
+.dark [class~='from-amber-50/80'] {
+  --tw-gradient-from: rgba(245, 158, 11, 0.14);
+}
+
+.dark [class~='via-white'] {
+  --tw-gradient-via: var(--dm-surface);
+}
+
+.dark [class~='to-teal-50/60'] {
+  --tw-gradient-to: rgba(20, 184, 166, 0.08);
+}
+
+.dark [class~='to-slate-50/70'] {
+  --tw-gradient-to: var(--dm-panel);
+}
+
+.dark [class~='to-emerald-50/50'],
+.dark [class~='to-emerald-50/40'] {
+  --tw-gradient-to: rgba(16, 185, 129, 0.08);
 }
