@@ -427,7 +427,7 @@ export const UserManagementView: React.FC = () => {
       {activeTab === 'USERS' ? (
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="py-2.5 px-4">{tr('Name', 'Nom')}</th>
@@ -568,7 +568,7 @@ export const UserManagementView: React.FC = () => {
       ) : (
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="py-2.5 px-4">{tr('Chemical Name', 'Nom chimique')}</th>

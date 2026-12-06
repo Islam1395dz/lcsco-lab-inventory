@@ -169,6 +169,11 @@ const MainShell: React.FC = () => {
 
   const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
   const [selectedContainerId, setSelectedContainerId] = useState<string>('SOL-001');
+  const [floorPlanFocus, setFloorPlanFocus] = useState<{
+    room?: string;
+    cabinet?: string;
+    containerId?: string;
+  }>({});
   const [settingsSection, setSettingsSection] = useState<
     'PROFILE' | 'LOCATIONS' | 'LABELS' | 'CALCULATOR' | 'GUIDE'
   >('PROFILE');
@@ -228,7 +233,13 @@ const MainShell: React.FC = () => {
     }
   };
 
-  const navigateToRoute = (route: Exclude<AppRoute, 'container'>) => {
+  const navigateToRoute = (
+    route: Exclude<AppRoute, 'container'>,
+    floorPlanTarget?: { room?: string; cabinet?: string; containerId?: string }
+  ) => {
+    if (route === 'floorplan') {
+      setFloorPlanFocus(floorPlanTarget || {});
+    }
     setActiveRoute(route);
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
@@ -239,6 +250,14 @@ const MainShell: React.FC = () => {
     } catch {
       // Ignore history API restrictions
     }
+  };
+
+  const openContainerOnFloorPlan = (target: {
+    room: string;
+    cabinet: string;
+    containerId: string;
+  }) => {
+    navigateToRoute('floorplan', target);
   };
 
   const handlePrintLabels = (ids: string[]) => {
@@ -411,7 +430,7 @@ const MainShell: React.FC = () => {
 
         {/* SIMPLIFIED HEADER: LCSCO Inventaire | Primary Navigation | Notifications | User profile ▾ */}
         <header className="w-full bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2 sm:gap-4">
           {/* Zone 1: Brand Title */}
           <button
             type="button"
@@ -419,7 +438,7 @@ const MainShell: React.FC = () => {
             className="flex items-center gap-2.5 text-left cursor-pointer shrink-0"
           >
             <LCSCOLogo size="sm" />
-            <span className="text-base font-bold tracking-tight text-slate-900">
+            <span className="max-w-[140px] truncate text-sm font-bold tracking-tight text-slate-900 sm:max-w-none sm:text-base">
               {brandTitle}
             </span>
           </button>
@@ -470,7 +489,7 @@ const MainShell: React.FC = () => {
           </nav>
 
           {/* Zone 3: Notifications | User Profile Dropdown ▾ | Mobile Menu */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2.5">
             <ThemeToggleButton />
             <NotificationCenter
               onSelectContainer={navigateToContainer}
@@ -484,7 +503,7 @@ const MainShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5 transition-colors hover:bg-slate-50 cursor-pointer sm:px-2.5"
                 >
                   <div className="h-6 w-6 rounded-full bg-slate-900 text-white flex items-center justify-center font-semibold text-[10px] overflow-hidden shrink-0">
                     {savedAvatar ? (
@@ -597,7 +616,7 @@ const MainShell: React.FC = () => {
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle Menu"
-              className="lg:hidden p-2 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="rounded-md border border-slate-200 p-2.5 text-slate-700 hover:bg-slate-50 cursor-pointer lg:hidden"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -623,7 +642,7 @@ const MainShell: React.FC = () => {
                       }
                       navigateToRoute(item.id);
                     }}
-                    className={`flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-md cursor-pointer ${
+                    className={`flex min-h-10 items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium cursor-pointer ${
                       isActive
                         ? 'bg-slate-900 text-white font-semibold'
                         : 'text-slate-700 hover:bg-slate-100'
@@ -646,7 +665,7 @@ const MainShell: React.FC = () => {
       </div>
 
       {/* Main Content Container with Generous Whitespace */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-20 lg:pb-12">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-20 lg:pb-10">
         {error && (
           <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-md text-xs text-rose-900 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -685,7 +704,12 @@ const MainShell: React.FC = () => {
         )}
 
         {activeRoute === 'floorplan' && (
-          <FloorPlanView onSelectContainer={navigateToContainer} />
+          <FloorPlanView
+            onSelectContainer={navigateToContainer}
+            initialRoom={floorPlanFocus.room}
+            initialCabinet={floorPlanFocus.cabinet}
+            highlightContainerId={floorPlanFocus.containerId}
+          />
         )}
 
         {activeRoute === 'movements' && (
@@ -721,6 +745,7 @@ const MainShell: React.FC = () => {
             containerId={selectedContainerId}
             onBack={() => navigateToRoute('inventory')}
             onSelectContainer={navigateToContainer}
+            onViewOnFloorPlan={openContainerOnFloorPlan}
           />
         )}
 

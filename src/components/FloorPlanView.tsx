@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Boxes,
   ChevronRight,
@@ -40,6 +40,9 @@ import {
 
 interface FloorPlanViewProps {
   onSelectContainer: (containerId: string) => void;
+  initialRoom?: string;
+  initialCabinet?: string;
+  highlightContainerId?: string;
 }
 
 interface EnrichedContainer {
@@ -160,7 +163,12 @@ const MiniStat: React.FC<{
  * live inventory, so selecting a storage point immediately shows the reagents
  * stored in that cabinet. C-09 represents the Magasin main store.
  */
-export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer }) => {
+export const FloorPlanView: React.FC<FloorPlanViewProps> = ({
+  onSelectContainer,
+  initialRoom,
+  initialCabinet,
+  highlightContainerId,
+}) => {
   const { containers, products } = useInventoryContext();
   const { language, tr } = useLanguage();
   const isFr = language === 'fr';
@@ -169,6 +177,9 @@ export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer 
   const [hoveredCode, setHoveredCode] = useState<FloorPlanZoneCode | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [shortcutHighlightCode, setShortcutHighlightCode] =
+    useState<FloorPlanZoneCode | null>(null);
+  const [shortcutUnmatched, setShortcutUnmatched] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
 
   const productMap = useMemo(() => {
@@ -176,6 +187,61 @@ export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer 
     products.forEach((product) => map.set(product.productId, product));
     return map;
   }, [products]);
+
+  const shortcutContainer = useMemo(
+    () =>
+      highlightContainerId
+        ? containers.find((container) => container.containerId === highlightContainerId)
+        : undefined,
+    [containers, highlightContainerId]
+  );
+  const shortcutProduct = shortcutContainer
+    ? productMap.get(shortcutContainer.productId)
+    : undefined;
+  const shortcutFields = shortcutContainer
+    ? extractPhysicalLocationFields(shortcutContainer.location)
+    : null;
+  const shortcutZone = shortcutHighlightCode
+    ? FLOOR_PLAN_ZONES.find((zone) => zone.code === shortcutHighlightCode)
+    : undefined;
+
+  useEffect(() => {
+    if (!initialRoom && !initialCabinet && !highlightContainerId) {
+      setShortcutHighlightCode(null);
+      setShortcutUnmatched(false);
+      return;
+    }
+    const zone = findZoneForFields({
+      room: initialRoom || '',
+      cabinet: initialCabinet || '',
+    });
+    if (!zone) {
+      setShortcutHighlightCode(null);
+      setShortcutUnmatched(true);
+      return;
+    }
+
+    setShortcutUnmatched(false);
+    setSelectedCode(zone.code);
+    setSearchQuery('');
+    setStatusFilter('ALL');
+    setShortcutHighlightCode(zone.code);
+
+    const highlightTimer = window.setTimeout(
+      () => setShortcutHighlightCode(null),
+      5000
+    );
+    const scrollTimer = window.setTimeout(() => {
+      document
+        .getElementById('lcsco-floor-plan-svg')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+
+    return () => {
+      window.clearTimeout(highlightTimer);
+      window.clearTimeout(scrollTimer);
+    };
+  }, [initialRoom, initialCabinet, highlightContainerId]);
 
   const zoneCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -304,6 +370,8 @@ export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer 
 
   const selectZone = (code: FloorPlanZoneCode) => {
     setSelectedCode(code);
+    setShortcutHighlightCode(null);
+    setShortcutUnmatched(false);
     setSearchQuery('');
     setStatusFilter('ALL');
 
@@ -319,6 +387,8 @@ export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer 
 
   const resetView = () => {
     setSelectedCode('C-06');
+    setShortcutHighlightCode(null);
+    setShortcutUnmatched(false);
     setSearchQuery('');
     setStatusFilter('ALL');
     setHoveredCode(null);
@@ -393,8 +463,42 @@ export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer 
               </span>
             </div>
 
+            {shortcutContainer && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-200 bg-emerald-50 px-4 py-2 text-[10px] text-emerald-900 sm:px-5">
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <FlaskConical className="h-3.5 w-3.5" />
+                  {shortcutProduct?.chemicalName || shortcutContainer.productId}
+                </span>
+                <span className="font-mono">{shortcutContainer.containerId}</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3" />
+                  {shortcutFields?.room} · {shortcutFields?.cabinet} · {shortcutFields?.code}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSelectContainer(shortcutContainer.containerId)}
+                  className="ml-auto font-semibold underline underline-offset-2 hover:text-emerald-700 cursor-pointer"
+                >
+                  {tr('Open reagent', 'Ouvrir le réactif')}
+                </button>
+              </div>
+            )}
+
+            {shortcutUnmatched && (
+              <div className="flex items-start gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2 text-[10px] text-amber-800 sm:px-5">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {tr(
+                    'This reagent location could not be matched to a cabinet on the 2D plan. Check the room and cabinet in the reagent record.',
+                    'L’emplacement de ce réactif ne correspond à aucune armoire du plan 2D. Vérifiez la salle et l’armoire dans la fiche du réactif.'
+                  )}
+                </span>
+              </div>
+            )}
+
             <div className="bg-[#F8FAFC] p-3 sm:p-4">
               <svg
+                id="lcsco-floor-plan-svg"
                 viewBox="36 82 716 958"
                 className="h-auto w-full select-none"
                 role="group"
@@ -504,6 +608,21 @@ export const FloorPlanView: React.FC<FloorPlanViewProps> = ({ onSelectContainer 
                     stroke={selectedZone.accent}
                     strokeOpacity={0.42}
                     strokeWidth={1.6}
+                    pointerEvents="none"
+                  />
+                )}
+                {shortcutZone?.highlight && (
+                  <rect
+                    x={shortcutZone.highlight.x - 4}
+                    y={shortcutZone.highlight.y - 4}
+                    width={shortcutZone.highlight.width + 8}
+                    height={shortcutZone.highlight.height + 8}
+                    rx={6}
+                    fill="none"
+                    stroke="#16a34a"
+                    strokeWidth={3}
+                    strokeDasharray="7 4"
+                    className="animate-pulse"
                     pointerEvents="none"
                   />
                 )}

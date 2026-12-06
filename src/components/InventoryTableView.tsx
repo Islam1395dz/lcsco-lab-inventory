@@ -1050,7 +1050,7 @@ export const InventoryTableView: React.FC<InventoryTableViewProps> = ({
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full min-w-[760px] text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     <th className="py-3 px-4">{isFr ? 'Nom du réactif' : 'Chemical Name'}</th>

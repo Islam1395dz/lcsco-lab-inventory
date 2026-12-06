@@ -548,7 +548,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
       {activeTab === 'PURCHASES' && (
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="py-2.5 px-4">{tr('Chemical', 'Réactif')}</th>
@@ -656,7 +656,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
       {activeTab === 'DISPOSALS' && (
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="py-2.5 px-4">{tr('Bottle / Chemical', 'Flacon / Réactif')}</th>
@@ -742,7 +742,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
       {activeTab === 'ADJUSTMENTS' && (
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="py-2.5 px-4">{tr('Bottle / Chemical', 'Flacon / Réactif')}</th>
@@ -812,7 +812,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
       {activeTab === 'RUPTURES' && (
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="py-2.5 px-4">{tr('Bottle / Chemical', 'Flacon / Réactif')}</th>

@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   FlaskConical,
+  Map as MapIcon,
   MapPin,
   Minus,
   MoreVertical,
@@ -69,12 +70,18 @@ interface ContainerDetailViewProps {
   containerId: string;
   onBack: () => void;
   onSelectContainer?: (containerId: string) => void;
+  onViewOnFloorPlan?: (target: {
+    room: string;
+    cabinet: string;
+    containerId: string;
+  }) => void;
 }
 
 export const ContainerDetailView: React.FC<ContainerDetailViewProps> = ({
   containerId,
   onBack,
   onSelectContainer,
+  onViewOnFloorPlan,
 }) => {
   const {
     containers,
@@ -306,6 +313,17 @@ export const ContainerDetailView: React.FC<ContainerDetailViewProps> = ({
   const canEditEverything =
     isAdmin || isTechnician || canPerform(PermissionAction.EDIT_CHEMICAL_INFO);
   const locFields = extractPhysicalLocationFields(container.location);
+  const hasCompleteFloorPlanLocation = Boolean(
+    container.location?.room?.trim() && container.location?.unit?.trim()
+  );
+  const openOnFloorPlan = () => {
+    if (!onViewOnFloorPlan || !hasCompleteFloorPlanLocation) return;
+    onViewOnFloorPlan({
+      room: container.location.room,
+      cabinet: container.location.unit,
+      containerId: container.containerId,
+    });
+  };
 
   const openFullEditForCurrent = () => {
     setEditContainerIdVal(container.containerId);
@@ -1497,7 +1515,24 @@ export const ContainerDetailView: React.FC<ContainerDetailViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {hasCompleteFloorPlanLocation ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<MapIcon className="w-3.5 h-3.5" />}
+                    onClick={openOnFloorPlan}
+                    disabled={!onViewOnFloorPlan}
+                  >
+                    {isFr ? 'Voir sur le plan 2D' : 'View on 2D Plan'}
+                  </Button>
+                ) : (
+                  <p className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+                    {isFr
+                      ? 'Emplacement incomplet : impossible de localiser cette armoire sur le plan 2D.'
+                      : 'Incomplete location: this cabinet cannot be located on the 2D plan.'}
+                  </p>
+                )}
                 <Button
                   variant="secondary"
                   size="sm"

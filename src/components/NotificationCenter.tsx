@@ -239,7 +239,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         title={tr('Notifications', 'Notifications')}
         aria-label={`${tr('Notifications', 'Notifications')} (${unreadNotificationCount})`}
-        className="relative flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+        className="relative flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
       >
         <Bell className="h-4 w-4 text-slate-600" />
         {unreadNotificationCount > 0 && (
